@@ -1,0 +1,41 @@
+@model DashboardVm
+@{
+ ViewData["Title"]="Dashboard";
+ var role=(string)ViewBag.RoleKey;
+}
+<div class="page-heading">
+ <div><div class="eyebrow">OVERVIEW / @Model.Role.ToUpperInvariant()</div><h1>@Model.Greeting, @Model.Role 👋</h1><p class="muted">@Model.Scope · Here’s what’s happening with your meter network today.</p></div>
+ <div class="heading-actions"><span class="date-chip">▦ &nbsp; @DateTime.Now.ToString("dd MMM yyyy")</span><a class="btn btn-dark" asp-action="Reports" asp-route-role="@role">View reports <span>↗</span></a></div>
+</div>
+@if(Model.IsDemoData){<div class="demo-banner"><span>ⓘ</span><div><b>Preview data is being displayed</b><small>Backend API is not connected or returned no dashboard data. Connect the GET dashboard endpoint to show live seeded records.</small></div></div>}
+<div class="metric-grid">
+ @for(int i=0;i<Model.MetricLabels.Length;i++){
+  <article class="metric-card"><div class="metric-top"><span>@Model.MetricLabels[i]</span><span class="metric-icon icon-@i">@(new[]{"◉","▤","⚑","♙"}[i%4])</span></div><div class="metric-value">@Model.MetricValues[i]</div><div class="metric-hint"><span class="hint-dot"></span>@Model.MetricHints[i]</div></article>
+ }
+</div>
+<div class="section-heading"><div><h2>Consumption analytics</h2><p class="muted">Understand usage patterns across your selected scope.</p></div><div class="range-tabs" id="rangeTabs"><button class="selected" data-range="week">Week</button><button data-range="month">Month</button><button data-range="year">Year</button></div></div>
+<div class="analytics-grid">
+ <article class="panel chart-panel"><div class="panel-head"><div><h3>@(role=="enterprise"?"Average consumption by zone":"Consumption overview")</h3><p class="muted">Energy consumption <b>(kWh)</b></p></div><button class="more-btn" aria-label="More options">•••</button></div><div class="chart-wrap"><canvas id="consumptionChart"></canvas></div><div class="chart-foot"><span><i class="legend-dot"></i> Consumption</span><span class="muted">Last synced: @Model.UpdatedAt</span></div></article>
+ <article class="panel breakdown-panel"><div class="panel-head"><div><h3>Bill status overview</h3><p class="muted">Distribution of recorded bills</p></div></div><div class="donut-wrap"><canvas id="statusChart"></canvas><div class="donut-center"><b>100%</b><small>All bills</small></div></div><div class="legend-list"><div><span><i class="paid"></i> Paid</span><b>68%</b></div><div><span><i class="pending"></i> Pending</span><b>22%</b></div><div><span><i class="overdue"></i> Overdue</span><b>10%</b></div></div></article>
+</div>
+<div class="lower-grid">
+ <article class="panel alerts-panel"><div class="panel-head"><div><h3>Recent alerts</h3><p class="muted">Latest events that may need attention</p></div><a class="text-link" asp-action="Alerts" asp-route-role="@role">View all →</a></div>
+ <div class="alert-list">
+ @foreach(var a in Model.Alerts.Take(3)){<div class="alert-row"><span class="severity-dot @a.Severity.ToLowerInvariant()"></span><div class="alert-copy"><b>@a.Title</b><small>@a.Description</small></div><span class="alert-time">@a.Time</span></div>}
+ </div></article>
+ <article class="panel quick-panel"><div class="panel-head"><div><h3>Quick insights</h3><p class="muted">At a glance</p></div></div>
+  <div class="insight"><span class="insight-icon">↗</span><div><b>Consumption trend</b><small>Monitor period-on-period usage changes.</small></div></div>
+  <div class="insight"><span class="insight-icon amber">◷</span><div><b>Payment follow-up</b><small>Review pending and overdue bill records.</small></div></div>
+  <div class="insight"><span class="insight-icon purple">⌁</span><div><b>Network health</b><small>Review meter and maintenance alerts.</small></div></div>
+ </article>
+</div>
+<div class="map-placeholder panel"><div class="map-symbol">⌖</div><div><b>Zone map integration</b><p>Google Maps is reserved for a later phase. Map integration is explicitly outside the Phase 1 brief.</p></div><span class="phase-tag">PHASE 2</span></div>
+@section Scripts {
+<script>
+const chartLabels = @Html.Raw(System.Text.Json.JsonSerializer.Serialize(Model.ChartLabels));
+const chartValues = @Html.Raw(System.Text.Json.JsonSerializer.Serialize(Model.ChartValues));
+const secondaryLabels = @Html.Raw(System.Text.Json.JsonSerializer.Serialize(Model.SecondaryLabels));
+const secondaryValues = @Html.Raw(System.Text.Json.JsonSerializer.Serialize(Model.SecondaryValues));
+window.mdmsCharts({labels:chartLabels,values:chartValues,secondaryLabels,secondaryValues});
+</script>
+}

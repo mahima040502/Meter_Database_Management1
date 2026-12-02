@@ -1,0 +1,8 @@
+@model List<AlertVm>
+@{ViewData["Title"]="Alerts & Notifications"; var role=(string)ViewBag.RoleKey; var filter=(string)ViewBag.Filter;}
+<div class="page-heading"><div><div class="eyebrow">MONITORING / NOTIFICATIONS</div><h1>Alerts & Notifications</h1><p class="muted">Stay informed about meter activity, billing events and service updates.</p></div><span class="date-chip">♧ &nbsp; @Model.Count records</span></div>
+<div class="filter-bar"><div class="filter-tabs"><a class="@(filter=="all"?"active":"")" asp-action="Alerts" asp-route-role="@role" asp-route-filter="all">All alerts</a><a class="@(filter=="unread"?"active":"")" asp-action="Alerts" asp-route-role="@role" asp-route-filter="unread">Unread</a></div><span class="muted">Read-only · seeded alert records</span></div>
+<div class="panel alerts-table">
+ @if(Model.Count==0){<div class="empty-state"><div>♧</div><b>No alerts found</b><p>There are no notifications in this filter.</p></div>}
+ else { @foreach(var a in Model){<div class="notification-row @(a.IsRead?"":"unread")"><span class="notification-icon @a.Severity.ToLowerInvariant()">@(a.Type=="Billing"?"₹":a.Type=="Consumption"?"⌁":a.Type=="Meter"?"⌁":"◷")</span><div class="notification-content"><div class="notification-title"><b>@a.Title</b><span class="severity-pill @a.Severity.ToLowerInvariant()">@a.Severity</span></div><p>@a.Description</p><small>@a.Zone · @a.Time</small></div><span class="unread-mark"></span></div>} }
+</div>

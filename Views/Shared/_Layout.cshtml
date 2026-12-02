@@ -1,0 +1,42 @@
+@{
+ var roleKey = (string?)ViewBag.RoleKey ?? "enterprise";
+ var roleName = roleKey == "end-user" ? "End-user" : roleKey == "zone" ? "Zone Admin" : "Enterprise Admin";
+ var active = (string?)ViewBag.Active ?? "Dashboard";
+}
+<!DOCTYPE html>
+<html lang="en">
+<head>
+<meta charset="utf-8" /><meta name="viewport" content="width=device-width, initial-scale=1" />
+<title>@ViewData["Title"] - MDMS Analytics</title>
+<link rel="preconnect" href="https://fonts.googleapis.com"><link href="https://fonts.googleapis.com/css2?family=DM+Sans:wght@400;500;600;700&family=Manrope:wght@500;600;700;800&display=swap" rel="stylesheet">
+<link rel="stylesheet" href="~/css/site.css" asp-append-version="true" />
+<script src="https://cdn.jsdelivr.net/npm/chart.js"></script>
+</head>
+<body>
+<div class="app-shell">
+<aside class="sidebar" id="sidebar">
+ <a class="brand" asp-controller="Analytics" asp-action="Dashboard" asp-route-role="@roleKey"><span class="brand-mark">M</span><span>MDMS<small>Meter intelligence</small></span></a>
+ <div class="side-label">WORKSPACE</div>
+ <nav class="nav-list">
+  <a class="nav-link @(active=="Dashboard"?"active":"")" asp-action="Dashboard" asp-route-role="@roleKey"><span>▦</span> Dashboard</a>
+  @if(roleKey!="end-user"){<a class="nav-link @(active=="Reports"?"active":"")" asp-action="Reports" asp-route-role="@roleKey"><span>▥</span> Reports & Analytics</a>}
+  <a class="nav-link @(active=="Alerts"?"active":"")" asp-action="Alerts" asp-route-role="@roleKey"><span>♧</span> Alerts & Notifications <i class="nav-count">8</i></a>
+ </nav>
+ <div class="side-bottom"><div class="side-label">PREVIEW ROLE</div>
+  <a class="role-option @(roleKey=="end-user"?"chosen":"")" href="?role=end-user">◉ <span>End-user</span></a>
+  <a class="role-option @(roleKey=="zone"?"chosen":"")" href="?role=zone">◉ <span>Zone Admin</span></a>
+  <a class="role-option @(roleKey=="enterprise"?"chosen":"")" href="?role=enterprise">◉ <span>Enterprise Admin</span></a>
+  <div class="sidebar-note">Phase 1 · Read-only preview</div>
+ </div>
+</aside>
+<main class="main-area">
+<header class="topbar"><button class="icon-btn mobile-menu" id="menuToggle" aria-label="Toggle menu">☰</button><div class="breadcrumb">Workspace <span>/</span> <b>@active</b></div>
+ <div class="top-actions"><span class="api-status"><i></i> Preview environment</span><button class="icon-btn theme-toggle" id="themeToggle" aria-label="Toggle theme">☼</button><button class="notification-btn" onclick="location.href='@Url.Action("Alerts","Analytics",new {role=roleKey})'">♧<b>8</b></button><div class="avatar">@roleName.Substring(0,1)</div></div>
+</header>
+<section class="content-area">@RenderBody()</section>
+<footer class="footer"><span>MDMS · Meter Data Management System</span><span>Phase 1 · Analytics workspace</span></footer>
+</main>
+</div>
+<script src="~/js/site.js" asp-append-version="true"></script>
+@await RenderSectionAsync("Scripts", required: false)
+</body></html>

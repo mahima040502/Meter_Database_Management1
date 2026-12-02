@@ -1,0 +1,8 @@
+C:\Users\MahimaNamdev\Downloads\MDMS_Member3_Analytics (2)\MDMS_Member3_Analytics\obj\Debug\net8.0\rpswa.dswa.cache.json
+C:\Users\MahimaNamdev\Downloads\MDMS_Member3_Analytics (2)\MDMS_Member3_Analytics\obj\Debug\net8.0\MDMS.Web.GeneratedMSBuildEditorConfig.editorconfig
+C:\Users\MahimaNamdev\Downloads\MDMS_Member3_Analytics (2)\MDMS_Member3_Analytics\obj\Debug\net8.0\MDMS.Web.AssemblyInfoInputs.cache
+C:\Users\MahimaNamdev\Downloads\MDMS_Member3_Analytics (2)\MDMS_Member3_Analytics\obj\Debug\net8.0\MDMS.Web.AssemblyInfo.cs
+C:\Users\MahimaNamdev\Downloads\MDMS_Member3_Analytics (2)\MDMS_Member3_Analytics\obj\Debug\net8.0\MDMS.Web.csproj.CoreCompileInputs.cache
+C:\Users\MahimaNamdev\Downloads\MDMS_Member3_Analytics (2)\MDMS_Member3_Analytics\obj\Debug\net8.0\MDMS.Web.MvcApplicationPartsAssemblyInfo.cache
+C:\Users\MahimaNamdev\Downloads\MDMS_Member3_Analytics (2)\MDMS_Member3_Analytics\obj\Debug\net8.0\MDMS.Web.RazorAssemblyInfo.cache
+C:\Users\MahimaNamdev\Downloads\MDMS_Member3_Analytics (2)\MDMS_Member3_Analytics\obj\Debug\net8.0\MDMS.Web.RazorAssemblyInfo.cs

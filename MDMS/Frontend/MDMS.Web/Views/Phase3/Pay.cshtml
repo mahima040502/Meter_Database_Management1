@@ -1,0 +1,96 @@
+@using MDMS.Web.Services.ApiClient
+@{
+    ViewData["Title"] = "Dummy Payment";
+    var bill = ViewBag.Bill as Phase3BillItem;
+    var payments = ViewBag.Payments as List<PaymentTxItem> ?? new List<PaymentTxItem>();
+}
+
+<div class="container py-4">
+    <h2 class="mb-3">Mock Payment — Bill #@bill?.Id</h2>
+
+    @if (TempData["Success"] is string okMsg)
+    {
+        <div class="alert alert-success">@okMsg</div>
+    }
+    @if (TempData["Error"] is string errMsg)
+    {
+        <div class="alert alert-danger">@errMsg</div>
+    }
+
+    @if (bill is not null)
+    {
+        <div class="card mb-4">
+            <div class="card-body">
+                <p><strong>Meter:</strong> @bill.MeterNumber | <strong>Period:</strong> @bill.BillingPeriod</p>
+                <p><strong>Consumption:</strong> @bill.Consumption.ToString("F2") kWh | <strong>Amount:</strong> INR @bill.Amount.ToString("F2")</p>
+                <p><strong>Status:</strong> <span class="badge @(bill.Status == "Paid" ? "bg-success" : "bg-warning text-dark")">@bill.Status</span></p>
+
+                @if (bill.Status != "Paid")
+                {
+                    <form asp-action="Pay" method="post" class="row g-3 mt-2">
+                        @Html.AntiForgeryToken()
+                        <input type="hidden" name="billId" value="@bill.Id" />
+                        <div class="col-md-4">
+                            <label class="form-label">Payment Method</label>
+                            <select name="paymentMethod" class="form-select" required>
+                                <option value="UPI">UPI</option>
+                                <option value="Card">Card</option>
+                                <option value="Net Banking">Net Banking</option>
+                            </select>
+                        </div>
+                        <div class="col-md-4">
+                            <label class="form-label">Simulated Outcome</label>
+                            <select name="simulateFailure" class="form-select">
+                                <option value="false">Succeeded (Demo Success)</option>
+                                <option value="true">Failed (Demo Failure)</option>
+                            </select>
+                        </div>
+                        <div class="col-md-4 d-flex align-items-end">
+                            <button type="submit" class="btn btn-primary w-100">Submit Mock Payment</button>
+                        </div>
+                    </form>
+                }
+            </div>
+        </div>
+    }
+
+    <div class="card">
+        <div class="card-header">Payment History</div>
+        <div class="table-responsive">
+            <table class="table table-striped mb-0">
+                <thead>
+                    <tr>
+                        <th>Reference</th>
+                        <th>Method</th>
+                        <th>Amount (INR)</th>
+                        <th>Status</th>
+                        <th>Timestamp (UTC)</th>
+                    </tr>
+                </thead>
+                <tbody>
+                    @if (payments.Count == 0)
+                    {
+                        <tr><td colspan="5" class="text-center text-muted py-3">No payment attempts yet.</td></tr>
+                    }
+                    else
+                    {
+                        foreach (var p in payments)
+                        {
+                            <tr>
+                                <td><code>@p.ReferenceNumber</code></td>
+                                <td>@p.PaymentMethod</td>
+                                <td>@p.Amount.ToString("F2")</td>
+                                <td><span class="badge @(p.Status == "Succeeded" ? "bg-success" : "bg-danger")">@p.Status</span></td>
+                                <td>@p.Timestamp.ToString("yyyy-MM-dd HH:mm:ss")</td>
+                            </tr>
+                        }
+                    }
+                </tbody>
+            </table>
+        </div>
+    </div>
+
+    <div class="mt-3">
+        <a asp-action="Billing" class="btn btn-outline-secondary">Back to Billing</a>
+    </div>
+</div>

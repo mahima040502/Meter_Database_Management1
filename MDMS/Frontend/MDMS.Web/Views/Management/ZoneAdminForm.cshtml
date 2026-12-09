@@ -1,0 +1,59 @@
+@model ZoneAdminFormModel
+@{
+    ViewData["Title"] = "Provision Zone Admin";
+    var zones = ViewBag.AvailableZones as IReadOnlyList<ZoneItemVm> ?? [];
+}
+<div class="page-heading">
+    <div>
+        <div class="eyebrow">ENTERPRISE / PROVISION ZONE ADMIN</div>
+        <h1>Provision Zone Admin</h1>
+        <p class="muted">Create a new Zone Admin account and assign them to an unassigned active zone.</p>
+    </div>
+    <div class="heading-actions"><a class="btn-sm" href="/enterprise/users">← Back to Users</a></div>
+</div>
+
+<section class="panel">
+    @if (zones.Count == 0)
+    {
+        <div class="phase2-alert error"><span>No unassigned active zones are currently available. Create a new zone or reassign an existing Zone Admin first.</span></div>
+    }
+    <form method="post" action="/enterprise/users/new-zone-admin">
+        @Html.AntiForgeryToken()
+        @Html.ValidationSummary(false, "", new { @class = "phase2-alert error" })
+        <div class="form-grid">
+            <div class="form-group">
+                <label asp-for="Name">Full Name</label>
+                <input asp-for="Name" class="input-control" required maxlength="100" />
+                <span asp-validation-for="Name" class="field-validation-error"></span>
+            </div>
+            <div class="form-group">
+                <label asp-for="Email">Email Address</label>
+                <input asp-for="Email" type="email" class="input-control" required />
+                <span asp-validation-for="Email" class="field-validation-error"></span>
+            </div>
+            <div class="form-group">
+                <label asp-for="ZoneId">Assigned Zone</label>
+                <select asp-for="ZoneId" class="input-control" required>
+                    <option value="">-- Select Zone --</option>
+                    @foreach (var z in zones)
+                    {
+                        <option value="@z.Id">@z.Name (@z.Location)</option>
+                    }
+                </select>
+                <span asp-validation-for="ZoneId" class="field-validation-error"></span>
+            </div>
+            <div class="form-group">
+                <label asp-for="Phone">Phone</label>
+                <input asp-for="Phone" class="input-control" maxlength="40" />
+            </div>
+            <div class="form-group">
+                <label asp-for="Address">Office Address</label>
+                <input asp-for="Address" class="input-control" maxlength="250" />
+            </div>
+        </div>
+        <div style="margin-top:18px;display:flex;gap:10px">
+            <button type="submit" class="btn-sm primary" style="padding:10px 18px" disabled="@(zones.Count == 0)">Provision Zone Admin</button>
+            <a href="/enterprise/users" class="btn-sm">Cancel</a>
+        </div>
+    </form>
+</section>

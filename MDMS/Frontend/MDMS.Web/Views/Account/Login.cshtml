@@ -1,0 +1,26 @@
+@{ Layout = "_AuthLayout"; ViewData["Title"] = "Sign in"; }
+<h1>Welcome back</h1>
+<p class="auth-muted">Sign in with your MDMS credentials to continue.</p>
+@if (ViewBag.Error != null)
+{
+    <div class="auth-error">@ViewBag.Error</div>
+}
+<form method="post" action="/login">
+    @Html.AntiForgeryToken()
+    <input type="hidden" name="returnUrl" value="@ViewBag.ReturnUrl" />
+    <label class="auth-field" for="email">Email address</label>
+    <input class="auth-input" id="email" name="email" type="email" required placeholder="name@example.test" autocomplete="username" />
+    <label class="auth-field" for="password">Password</label>
+    <div style="position:relative">
+        <input class="auth-input" id="password" name="password" type="password" required placeholder="Enter your password" autocomplete="current-password" />
+        <button type="button" onclick="const p=document.getElementById('password');p.type=p.type==='password'?'text':'password';this.textContent=p.type==='password'?'Show':'Hide'" style="position:absolute;right:12px;top:12px;border:0;background:none;color:#2457d6;cursor:pointer">Show</button>
+    </div>
+    <div class="auth-links">
+        <label><input type="checkbox" name="rememberMe" value="true" /> Remember me</label>
+        <a href="/forgot-password">Forgot password?</a>
+    </div>
+    <button class="auth-button" type="submit">Sign in</button>
+</form>
+<div class="role-demo">
+    <p>Account provisioning is managed by administrators. Public registration is disabled.</p>
+</div>

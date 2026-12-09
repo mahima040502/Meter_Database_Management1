@@ -1,0 +1,86 @@
+@model ProfileFormModel
+@{
+    ViewData["Title"] = "Profile & Security";
+    var info = ViewBag.ProfileInfo as ProfileItemVm;
+    var prefs = ViewBag.Preferences as NotificationPreferenceVm ?? new NotificationPreferenceVm(0, true, false);
+}
+<div class="page-heading">
+    <div>
+        <div class="eyebrow">ACCOUNT / PROFILE &amp; PREFERENCES</div>
+        <h1>Profile &amp; Security Settings</h1>
+        <p class="muted">Update your personal contact details, password, and notification channel preferences.</p>
+    </div>
+</div>
+
+@if (ViewBag.Error is string err)
+{
+    <div class="phase2-alert error"><span>⚠ @err</span></div>
+}
+
+@if (info is not null)
+{
+    <div class="metric-grid" style="margin-bottom:16px">
+        <article class="metric-card"><div class="metric-top"><span>Email</span></div><div class="metric-value" style="font-size:15px">@info.Email</div></article>
+        <article class="metric-card"><div class="metric-top"><span>Role</span></div><div class="metric-value" style="font-size:18px">@info.Role</div></article>
+        <article class="metric-card"><div class="metric-top"><span>Zone</span></div><div class="metric-value" style="font-size:18px">@(info.ZoneName ?? "Organisation-wide")</div></article>
+        <article class="metric-card"><div class="metric-top"><span>Joined On</span></div><div class="metric-value" style="font-size:18px">@info.JoinedOn.ToString("yyyy-MM-dd")</div></article>
+    </div>
+}
+
+<div class="form-grid" style="align-items:start">
+    <section class="panel">
+        <div class="panel-head"><div><h3>Personal Information</h3><p class="muted">Update your name, phone, and address</p></div></div>
+        <form method="post" action="/shared/profile/update">
+            @Html.AntiForgeryToken()
+            <div class="form-group" style="margin-bottom:12px">
+                <label asp-for="Name">Full Name</label>
+                <input asp-for="Name" class="input-control" required maxlength="100" />
+            </div>
+            <div class="form-group" style="margin-bottom:12px">
+                <label asp-for="Phone">Phone</label>
+                <input asp-for="Phone" class="input-control" maxlength="40" />
+            </div>
+            <div class="form-group" style="margin-bottom:14px">
+                <label asp-for="Address">Address</label>
+                <input asp-for="Address" class="input-control" maxlength="250" />
+            </div>
+            <button type="submit" class="btn-sm primary" style="padding:10px 16px">Save Profile</button>
+        </form>
+    </section>
+
+    <section class="panel">
+        <div class="panel-head"><div><h3>Change Password</h3><p class="muted">Requires current password and strong password policy</p></div></div>
+        <form method="post" action="/shared/profile/password">
+            @Html.AntiForgeryToken()
+            <div class="form-group" style="margin-bottom:12px">
+                <label for="CurrentPassword">Current Password</label>
+                <input id="CurrentPassword" name="CurrentPassword" type="password" class="input-control" required />
+            </div>
+            <div class="form-group" style="margin-bottom:12px">
+                <label for="NewPassword">New Password</label>
+                <input id="NewPassword" name="NewPassword" type="password" minlength="8" class="input-control" required />
+            </div>
+            <div class="form-group" style="margin-bottom:14px">
+                <label for="ConfirmPassword">Confirm New Password</label>
+                <input id="ConfirmPassword" name="ConfirmPassword" type="password" minlength="8" class="input-control" required />
+            </div>
+            <button type="submit" class="btn-sm primary" style="padding:10px 16px">Update Password</button>
+        </form>
+    </section>
+
+    <section class="panel">
+        <div class="panel-head"><div><h3>Notification Preferences</h3><p class="muted">Saved to PostgreSQL (`UserNotificationPreferences`)</p></div></div>
+        <form method="post" action="/shared/profile/preferences">
+            @Html.AntiForgeryToken()
+            <label style="display:flex;align-items:center;gap:8px;margin-bottom:12px;font-size:13px">
+                <input type="checkbox" name="emailEnabled" value="true" checked="@prefs.EmailEnabled" />
+                Enable Email Notifications
+            </label>
+            <label style="display:flex;align-items:center;gap:8px;margin-bottom:12px;font-size:13px">
+                <input type="checkbox" name="smsEnabled" value="true" checked="@prefs.SmsEnabled" />
+                Enable SMS Notifications <small class="muted">(simulated — no SMS gateway configured)</small>
+            </label>
+            <button type="submit" class="btn-sm teal" style="padding:10px 16px">Save Preferences</button>
+        </form>
+    </section>
+</div>

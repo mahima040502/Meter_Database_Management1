@@ -1,0 +1,60 @@
+@model EnterpriseSettingsFormModel
+@{
+    ViewData["Title"] = "Enterprise Settings";
+}
+<div class="page-heading">
+    <div>
+        <div class="eyebrow">ENTERPRISE / SETTINGS</div>
+        <h1>Enterprise Settings</h1>
+        <p class="muted">Organisation-wide retention, session timeout, localisation, and notification defaults.</p>
+    </div>
+</div>
+
+@if (ViewBag.Error is string err)
+{
+    <div class="phase2-alert error"><span>⚠ @err</span></div>
+}
+
+<section class="panel">
+    <form method="post" action="/enterprise/settings">
+        @Html.AntiForgeryToken()
+        @Html.ValidationSummary(false, "", new { @class = "phase2-alert error" })
+        <div class="form-grid">
+            <div class="form-group">
+                <label asp-for="DataRetentionMonths">Data Retention (months)</label>
+                <input asp-for="DataRetentionMonths" type="number" min="1" class="input-control" required />
+            </div>
+            <div class="form-group">
+                <label asp-for="AuditRetentionMonths">Audit Retention (months)</label>
+                <input asp-for="AuditRetentionMonths" type="number" min="1" class="input-control" required />
+            </div>
+            <div class="form-group">
+                <label asp-for="AutoLogoutMinutes">Auto-Logout Timeout (minutes)</label>
+                <input asp-for="AutoLogoutMinutes" type="number" min="5" class="input-control" required />
+            </div>
+            <div class="form-group">
+                <label asp-for="TimeZone">Time Zone</label>
+                <input asp-for="TimeZone" class="input-control" required />
+            </div>
+            <div class="form-group">
+                <label asp-for="Language">Language</label>
+                <input asp-for="Language" class="input-control" required />
+            </div>
+            <div class="form-group">
+                <label asp-for="Currency">Currency</label>
+                <input asp-for="Currency" class="input-control" required />
+            </div>
+        </div>
+        <div style="margin-top:14px;display:flex;gap:20px;flex-wrap:wrap">
+            <label style="display:flex;align-items:center;gap:8px;font-size:13px">
+                <input asp-for="EmailEnabled" type="checkbox" /> Enable Enterprise Email Defaults
+            </label>
+            <label style="display:flex;align-items:center;gap:8px;font-size:13px">
+                <input asp-for="SmsEnabled" type="checkbox" /> Enable Enterprise SMS Defaults <small class="muted">(simulated)</small>
+            </label>
+        </div>
+        <div style="margin-top:18px">
+            <button type="submit" class="btn-sm primary" style="padding:10px 18px">Save Enterprise Settings</button>
+        </div>
+    </form>
+</section>

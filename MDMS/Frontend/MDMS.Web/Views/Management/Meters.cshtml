@@ -1,0 +1,146 @@
+@model PagedDto<MeterItemVm>
+@{
+    ViewData["Title"] = "Meter Management";
+    var role = (string?)ViewBag.RoleKey ?? "zone";
+    string prefix = role == "enterprise" ? "/enterprise" : "/zone";
+    string search = (string?)ViewBag.Search ?? "";
+    string status = (string?)ViewBag.Status ?? "";
+    int? zoneId = ViewBag.ZoneId;
+    string sortBy = (string?)ViewBag.SortBy ?? "number";
+    bool descending = ViewBag.Descending is true;
+    var zones = ViewBag.Zones as IReadOnlyList<ZoneItemVm> ?? [];
+}
+<div class="page-heading">
+    <div>
+        <div class="eyebrow">@role.ToUpperInvariant() / METER MANAGEMENT</div>
+        <h1>Meter Management</h1>
+        <p class="muted">Create, edit, import, export, and activate/deactivate meters. (@Model.TotalCount total)</p>
+    </div>
+    <div class="heading-actions">
+        <a class="btn-sm" href="@prefix/meters/import">Import CSV</a>
+        <a class="btn-sm" href="@prefix/meters/export?search=@Uri.EscapeDataString(search)&status=@Uri.EscapeDataString(status)&zoneId=@zoneId">Export CSV</a>
+        <a class="btn btn-dark" href="@prefix/meters/new">+ Add Meter</a>
+    </div>
+</div>
+
+@if (ViewBag.Error is string err)
+{
+    <div class="phase2-alert error"><span>⚠ @err</span></div>
+}
+
+<section class="panel">
+    <form method="get" action="@prefix/meters" class="toolbar">
+        <input class="input-control" type="search" name="search" value="@search" placeholder="Search meter number, customer, address..." style="min-width:240px" />
+        @if (role == "enterprise")
+        {
+            <select name="zoneId" class="input-control">
+                <option value="">All zones</option>
+                @foreach (var z in zones)
+                {
+                    <option value="@z.Id" selected="@(zoneId == z.Id)">@z.Name</option>
+                }
+            </select>
+        }
+        <select name="status" class="input-control">
+            <option value="">All statuses</option>
+            <option value="Active" selected="@(status == "Active")">Active</option>
+            <option value="Inactive" selected="@(status == "Inactive")">Inactive</option>
+        </select>
+        <select name="sortBy" class="input-control">
+            <option value="number" selected="@(sortBy == "number")">Sort: Meter Number</option>
+            <option value="owner" selected="@(sortBy == "owner")">Sort: Customer</option>
+            <option value="installedon" selected="@(sortBy == "installedon")">Sort: Installed On</option>
+            <option value="lastreading" selected="@(sortBy == "lastreading")">Sort: Last Reading</option>
+            <option value="status" selected="@(sortBy == "status")">Sort: Status</option>
+        </select>
+        <select name="descending" class="input-control">
+            <option value="false" selected="@(!descending)">Ascending</option>
+            <option value="true" selected="@descending">Descending</option>
+        </select>
+        <button type="submit" class="btn-sm primary">Filter</button>
+        <a href="@prefix/meters" class="btn-sm">Reset</a>
+    </form>
+
+    @if (Model.Items.Count == 0)
+    {
+        <div class="empty-state"><b>No meters found</b><p>Adjust your search or add a new meter.</p></div>
+    }
+    else
+    {
+        <form id="bulkDeactivateForm" method="post" action="@prefix/meters/bulk-deactivate"
+              onsubmit="return confirmBulkDeactivate();">
+            @Html.AntiForgeryToken()
+            <input type="hidden" name="confirm" value="true" />
+            <div style="display:flex;justify-content:space-between;align-items:center;margin-bottom:10px;gap:10px;flex-wrap:wrap">
+                <small class="muted">Select active meters for bulk deactivation:</small>
+                <button type="submit" class="btn-sm danger" data-no-disable="true">Bulk Deactivate Selected</button>
+            </div>
+        </form>
+
+        <div style="overflow-x:auto">
+            <table class="data-table">
+                <thead>
+                <tr>
+                    <th><input type="checkbox" id="selectAllMeters" aria-label="Select all" /></th>
+                    <th>Meter #</th><th>Customer</th><th>Zone</th><th>Tariff</th>
+                    <th>Installed</th><th>Last Reading</th><th>Status</th><th>Actions</th>
+                </tr>
+                </thead>
+                <tbody>
+                @foreach (var m in Model.Items)
+                {
+                    <tr>
+                        <td><input type="checkbox" name="ids" value="@m.Id" form="bulkDeactivateForm" class="meter-check" /></td>
+                        <td><a href="@prefix/meters/@m.Id" style="color:#2b9d91;font-weight:700">@m.Number</a></td>
+                        <td>@m.OwnerName<br /><small class="muted">@m.OwnerEmail</small></td>
+                        <td>@(m.ZoneName ?? "—")</td>
+                        <td>@m.TariffCategory</td>
+                        <td>@m.InstalledOn.ToString("yyyy-MM-dd")</td>
+                        <td>@m.LastReading.ToString("N2") kWh</td>
+                        <td><span class="status-pill @(m.IsActive ? "active" : "inactive")">@(m.IsActive ? "Active" : "Inactive")</span></td>
+                        <td style="white-space:nowrap">
+                            <a class="btn-sm" href="@prefix/meters/@m.Id">Readings</a>
+                            <a class="btn-sm" href="@prefix/meters/@m.Id/edit">Edit</a>
+                            <form method="post" action="@prefix/meters/@m.Id/status" style="display:inline"
+                                  onsubmit="return confirm('@(m.IsActive ? $"Deactivate meter {m.Number}?" : $"Activate meter {m.Number}?")');">
+                                @Html.AntiForgeryToken()
+                                <input type="hidden" name="isActive" value="@(m.IsActive ? "false" : "true")" />
+                                <button type="submit" class="btn-sm @(m.IsActive ? "danger" : "teal")" data-no-disable="true">
+                                    @(m.IsActive ? "Deactivate" : "Activate")
+                                </button>
+                            </form>
+                        </td>
+                    </tr>
+                }
+                </tbody>
+            </table>
+        </div>
+
+        <div class="pagination-bar">
+            <span>Page @Model.Page of @Model.TotalPages · @Model.TotalCount total record(s)</span>
+            <div class="page-links">
+                @if (Model.Page > 1)
+                {
+                    <a class="btn-sm" href="@prefix/meters?search=@Uri.EscapeDataString(search)&status=@Uri.EscapeDataString(status)&zoneId=@zoneId&sortBy=@sortBy&descending=@descending&page=@(Model.Page - 1)">← Prev</a>
+                }
+                @if (Model.Page < Model.TotalPages)
+                {
+                    <a class="btn-sm" href="@prefix/meters?search=@Uri.EscapeDataString(search)&status=@Uri.EscapeDataString(status)&zoneId=@zoneId&sortBy=@sortBy&descending=@descending&page=@(Model.Page + 1)">Next →</a>
+                }
+            </div>
+        </div>
+    }
+</section>
+
+@section Scripts {
+<script>
+document.getElementById('selectAllMeters')?.addEventListener('change', function () {
+    document.querySelectorAll('.meter-check').forEach(cb => cb.checked = this.checked);
+});
+function confirmBulkDeactivate() {
+    const count = document.querySelectorAll('.meter-check:checked').length;
+    if (count === 0) { alert('Select at least one meter to deactivate.'); return false; }
+    return confirm(`Confirm bulk deactivation of ${count} selected meter(s)?`);
+}
+</script>
+}

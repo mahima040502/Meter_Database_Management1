@@ -1,0 +1,110 @@
+@model MDMS.Web.Controllers.CsvImportPageVm
+@{
+    ViewData["Title"] = $"Import {Model.Kind} CSV";
+    var r = Model.Result;
+}
+<div class="page-heading">
+    <div>
+        <div class="eyebrow">CSV IMPORT / @Model.Kind.ToUpperInvariant()</div>
+        <h1>Import @Model.Kind (CSV)</h1>
+        <p class="muted">
+            @if (Model.Kind == "Customers")
+            {
+                @:Required columns: <code>Name,Email,Phone,Address</code>
+            }
+            else
+            {
+                @:Required columns: <code>Number,OwnerEmail,Address,InstalledOn,TariffCategory</code> (InstalledOn format: <code>yyyy-MM-dd</code>)
+            }
+        </p>
+    </div>
+    <div class="heading-actions"><a class="btn-sm" href="@Model.BackUrl">← Back</a></div>
+</div>
+
+@if (ViewBag.Error is string err)
+{
+    <div class="phase2-alert error"><span>⚠ @err</span></div>
+}
+
+<section class="panel" style="margin-bottom:16px">
+    <form method="post" action="@Model.PostUrl" enctype="multipart/form-data">
+        @Html.AntiForgeryToken()
+        <input type="hidden" name="confirm" value="false" />
+        <div class="toolbar">
+            <input type="file" name="file" accept=".csv,text/csv" class="input-control" required />
+            <button type="submit" class="btn-sm primary">Upload &amp; Preview</button>
+        </div>
+    </form>
+</section>
+
+@if (r is not null)
+{
+    <section class="panel">
+        <div class="panel-head">
+            <div>
+                <h3>@(r.Preview ? "Import Preview" : "Import Completed")</h3>
+                <p class="muted">@r.Policy</p>
+            </div>
+            @if (!string.IsNullOrWhiteSpace(r.ErrorCsvBase64))
+            {
+                <a class="btn-sm danger" download="import-errors.csv" href="data:text/csv;base64,@r.ErrorCsvBase64">Download Error Report CSV</a>
+            }
+        </div>
+
+        <div class="metric-grid" style="margin-bottom:16px">
+            <article class="metric-card"><div class="metric-top"><span>Total Rows</span></div><div class="metric-value">@r.TotalRows</div></article>
+            <article class="metric-card"><div class="metric-top"><span>Valid Rows</span></div><div class="metric-value">@r.ValidRows</div></article>
+            <article class="metric-card"><div class="metric-top"><span>Invalid Rows</span></div><div class="metric-value">@r.InvalidRows</div></article>
+            <article class="metric-card"><div class="metric-top"><span>Imported</span></div><div class="metric-value">@r.Imported</div></article>
+        </div>
+
+        <div style="overflow-x:auto">
+            <table class="data-table">
+                <thead>
+                <tr><th>Row</th><th>Col 1</th><th>Col 2</th><th>Col 3</th><th>Col 4</th><th>Validation</th></tr>
+                </thead>
+                <tbody>
+                @foreach (var row in r.Rows)
+                {
+                    <tr>
+                        <td>@row.Row</td>
+                        <td>@row.Col1</td>
+                        <td>@row.Col2</td>
+                        <td>@row.Col3</td>
+                        <td>@row.Col4</td>
+                        <td>
+                            @if (string.IsNullOrWhiteSpace(row.Error))
+                            {
+                                <span class="status-pill active">Valid</span>
+                            }
+                            else
+                            {
+                                <span class="status-pill inactive">@row.Error</span>
+                            }
+                        </td>
+                    </tr>
+                }
+                </tbody>
+            </table>
+        </div>
+
+        @if (r.Preview && r.InvalidRows == 0 && !string.IsNullOrWhiteSpace(Model.PendingCsvBase64))
+        {
+            <form method="post" action="@Model.PostUrl" style="margin-top:16px;padding-top:14px;border-top:1px solid var(--line)">
+                @Html.AntiForgeryToken()
+                <input type="hidden" name="confirm" value="true" />
+                <input type="hidden" name="pendingCsvBase64" value="@Model.PendingCsvBase64" />
+                <input type="hidden" name="pendingFileName" value="@Model.PendingFileName" />
+                <label style="display:flex;align-items:center;gap:8px;font-size:12px;margin-bottom:12px">
+                    <input type="checkbox" required />
+                    I confirm committing all @r.ValidRows validated @Model.Kind.ToLowerInvariant() record(s) in a single transaction.
+                </label>
+                <button type="submit" class="btn-sm teal" style="padding:10px 18px">Confirm &amp; Import</button>
+            </form>
+        }
+        else if (r.Preview && r.InvalidRows > 0)
+        {
+            <div class="phase2-alert error" style="margin-top:14px"><span>Fix the @r.InvalidRows error(s) above and re-upload your CSV before importing.</span></div>
+        }
+    </section>
+}

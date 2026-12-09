@@ -1,0 +1,163 @@
+<!DOCTYPE html>
+<html lang="en">
+
+<head>
+    <meta charset="utf-8" />
+    <meta name="viewport" content="width=device-width, initial-scale=1" />
+    <title>@ViewData["Title"] · MDMS</title>
+    <link rel="stylesheet" href="~/css/site.css" asp-append-version="true" />
+    <style>
+            .auth-page {
+                min-height: 100vh;
+                display: grid;
+                place-items: center;
+                padding: 32px 18px;
+                background: radial-gradient(circle at 15% 15%, #dceafe 0, transparent 34%), #f5f7fb;
+                color: #17243a
+            }
+
+            .auth-card {
+                width: min(100%, 460px);
+                background: #fff;
+                border: 1px solid #e7ebf2;
+                border-radius: 22px;
+                padding: 38px;
+                box-shadow: 0 20px 60px #243b6020
+            }
+
+            .auth-brand {
+                display: flex;
+                align-items: center;
+                gap: 12px;
+                font-size: 21px;
+                font-weight: 800;
+                margin-bottom: 34px
+            }
+
+            .auth-mark {
+                display: grid;
+                place-items: center;
+                width: 42px;
+                height: 42px;
+                border-radius: 13px;
+                background: #2457d6;
+                color: #fff
+            }
+
+            .auth-card h1 {
+                font-size: 27px;
+                margin: 0 0 8px
+            }
+
+            .auth-muted {
+                color: #718096;
+                margin: 0 0 26px;
+                line-height: 1.55
+            }
+
+            .auth-field {
+                display: block;
+                font-size: 13px;
+                font-weight: 700;
+                margin: 17px 0 7px
+            }
+
+            .auth-input {
+                width: 100%;
+                padding: 13px 14px;
+                border: 1px solid #dce2ec;
+                border-radius: 10px;
+                font: inherit;
+                box-sizing: border-box
+            }
+
+            .auth-button {
+                width: 100%;
+                border: 0;
+                border-radius: 10px;
+                padding: 14px;
+                background: #2457d6;
+                color: #fff;
+                font-weight: 700;
+                font-size: 15px;
+                margin-top: 20px;
+                cursor: pointer
+            }
+
+            .auth-links {
+                display: flex;
+                justify-content: space-between;
+                align-items: center;
+                margin: 14px 0;
+                color: #52627a;
+                font-size: 13px
+            }
+
+            .auth-links a,
+            .auth-card a {
+                color: #2457d6;
+                text-decoration: none;
+                font-weight: 600
+            }
+
+            .auth-error {
+                background: #fff0f0;
+                color: #b42318;
+                padding: 10px 12px;
+                border-radius: 9px;
+                margin: 14px 0;
+                font-size: 13px
+            }
+
+            .role-demo {
+                border-top: 1px solid #edf0f5;
+                margin-top: 26px;
+                padding-top: 20px
+            }
+
+            .role-demo p {
+                font-size: 12px;
+                color: #718096;
+                margin: 0 0 12px
+            }
+
+            .role-links {
+                display: grid;
+                grid-template-columns: 1fr;
+                gap: 8px
+            }
+
+            .role-links a {
+                display: block;
+                padding: 10px 12px;
+                border: 1px solid #e5eaf2;
+                border-radius: 9px;
+                font-size: 13px
+            }
+
+            .auth-foot {
+                text-align: center;
+                color: #8a96a8;
+                font-size: 12px;
+                margin-top: 24px
+            }
+
+            @@media(max-width:480px) {
+                .auth-card {
+                    padding: 26px 22px
+                }
+            }
+    </style>
+</head>
+
+<body>
+    <main class="auth-page">
+        <section class="auth-card">
+            <div class="auth-brand"><span class="auth-mark">M</span><span>MDMS <small
+                style="display:block;font-size:10px;color:#8290a5;letter-spacing:1px">METER
+                INTELLIGENCE</small></span></div>@RenderBody()<div class="auth-foot">© 2026 MDMS · Phase 2 · Identity &amp; JWT Secured</div>
+            </section>
+        </main>
+    </body>
+
+</html>

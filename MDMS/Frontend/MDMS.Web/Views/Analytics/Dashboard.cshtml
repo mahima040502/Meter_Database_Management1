@@ -1,0 +1,186 @@
+@model DashboardVm
+@using System.Text.Json
+@{
+    ViewData["Title"] = "Dashboard";
+    var role = (string?)ViewBag.RoleKey ?? "enterprise";
+    var googleKey = (string?)ViewBag.GoogleMapsApiKey ?? "";
+    var alertsUrl = role == "end-user" ? "/user/alerts" : role == "zone" ? "/zone/alerts" : "/enterprise/alerts";
+    var reportsUrl = role == "zone" ? "/zone/reports" : "/enterprise/reports";
+}
+<div class="page-heading">
+    <div>
+        <div class="eyebrow">OVERVIEW / @Model.Role.ToUpperInvariant()</div>
+        <h1>@Model.Greeting, @Model.Role</h1>
+        <p class="muted">@Model.Scope · Live data from MDMS PostgreSQL via JWT-secured Backend APIs.</p>
+    </div>
+    <div class="heading-actions">
+        <span class="date-chip">▦ &nbsp; @DateTime.Now.ToString("dd MMM yyyy")</span>
+        @if (role is "zone" or "enterprise")
+        {
+            <a class="btn btn-dark" href="@reportsUrl">View reports <span>↗</span></a>
+        }
+        else
+        {
+            <a class="btn btn-dark" href="/user/bills">View bills <span>↗</span></a>
+        }
+    </div>
+</div>
+
+@if (!string.IsNullOrWhiteSpace(Model.Error))
+{
+    <div class="phase2-alert error"><span>⚠ @Model.Error</span></div>
+}
+
+<div class="metric-grid">
+    @for (int i = 0; i < Model.MetricLabels.Length; i++)
+    {
+        <article class="metric-card">
+            <div class="metric-top">
+                <span>@Model.MetricLabels[i]</span>
+                <span class="metric-icon icon-@i">@(new[] { "◉", "▤", "⚑", "♙" }[i % 4])</span>
+            </div>
+            <div class="metric-value">@Model.MetricValues[i]</div>
+            <div class="metric-hint"><span class="hint-dot"></span>@Model.MetricHints[i]</div>
+        </article>
+    }
+</div>
+
+<div class="section-heading">
+    <div>
+        <h2>Consumption analytics</h2>
+        <p class="muted">Select Day (24h), Week (7d), Month (weekly buckets), or Year (12m) to query live aggregates.</p>
+    </div>
+    <div class="range-tabs" id="rangeTabs">
+        <button type="button" class="@(Model.Period == "day" ? "selected" : "")" data-range="day">Day</button>
+        <button type="button" class="@(Model.Period == "week" ? "selected" : "")" data-range="week">Week</button>
+        <button type="button" class="@(Model.Period == "month" ? "selected" : "")" data-range="month">Month</button>
+        <button type="button" class="@(Model.Period == "year" ? "selected" : "")" data-range="year">Year</button>
+    </div>
+</div>
+
+<div class="analytics-grid">
+    <article class="panel chart-panel">
+        <div class="panel-head">
+            <div>
+                <h3>Consumption trend</h3>
+                <p class="muted">Aggregated energy consumption <b>(kWh)</b></p>
+            </div>
+        </div>
+        <div class="chart-wrap"><canvas id="consumptionChart"></canvas></div>
+        <div class="chart-foot">
+            <span><i class="legend-dot"></i> Consumption (kWh)</span>
+            <span class="muted">Last synced: @Model.UpdatedAt</span>
+        </div>
+    </article>
+
+    <article class="panel breakdown-panel">
+        <div class="panel-head">
+            <div>
+                <h3>Bill status overview</h3>
+                <p class="muted">Persisted bill distribution (@Model.TotalBills total)</p>
+            </div>
+        </div>
+        <div class="donut-wrap">
+            <canvas id="statusChart"></canvas>
+            <div class="donut-center"><b>@Model.TotalBills</b><small>Bills</small></div>
+        </div>
+        <div class="legend-list">
+            <div><span><i class="paid"></i> Paid</span><b>@Model.SecondaryValues[0] (@Model.SecondaryPercentages[0]%)</b></div>
+            <div><span><i class="pending"></i> Pending</span><b>@Model.SecondaryValues[1] (@Model.SecondaryPercentages[1]%)</b></div>
+            <div><span><i class="overdue"></i> Overdue</span><b>@Model.SecondaryValues[2] (@Model.SecondaryPercentages[2]%)</b></div>
+        </div>
+    </article>
+</div>
+
+@if (role == "enterprise" && Model.ZoneLabels.Length > 0)
+{
+    <article class="panel" style="margin-bottom:15px">
+        <div class="panel-head">
+            <div>
+                <h3>Average daily consumption by zone</h3>
+                <p class="muted">30-day rolling average per meter (kWh)</p>
+            </div>
+        </div>
+        <div class="chart-wrap"><canvas id="zoneComparisonDashChart"></canvas></div>
+    </article>
+}
+
+<div class="lower-grid">
+    <article class="panel alerts-panel">
+        <div class="panel-head">
+            <div>
+                <h3>@(role == "end-user" ? "Recent notifications" : "Recent alerts")</h3>
+                <p class="muted">Latest persisted events in your scope</p>
+            </div>
+            <a class="text-link" href="@alertsUrl">View all →</a>
+        </div>
+        <div class="alert-list">
+            @if (Model.Alerts.Count == 0)
+            {
+                <p class="muted">No recent alerts or notifications in this scope.</p>
+            }
+            else
+            {
+                @foreach (var a in Model.Alerts.Take(5))
+                {
+                    <div class="alert-row">
+                        <span class="severity-dot @a.Severity.ToLowerInvariant()"></span>
+                        <div class="alert-copy"><b>@a.Title</b><small>@a.Description</small></div>
+                        <span class="alert-time">@a.Time</span>
+                    </div>
+                }
+            }
+        </div>
+    </article>
+
+    <article class="panel quick-panel">
+        <div class="panel-head"><div><h3>Quick actions</h3><p class="muted">Role-scoped workflows</p></div></div>
+        @if (role == "enterprise")
+        {
+            <a class="insight" href="/enterprise/zones"><span class="insight-icon">▦</span><div><b>Manage zones</b><small>Create, edit and activate/deactivate zones.</small></div></a>
+            <a class="insight" href="/enterprise/users"><span class="insight-icon amber">♙</span><div><b>Manage users &amp; Zone Admins</b><small>Provision Zone Admins and review accounts.</small></div></a>
+            <a class="insight" href="/enterprise/audit-logs"><span class="insight-icon purple">⌁</span><div><b>Audit logs</b><small>Filter and export administrative audit trails.</small></div></a>
+        }
+        else if (role == "zone")
+        {
+            <a class="insight" href="/zone/users"><span class="insight-icon">♙</span><div><b>Manage zone customers</b><small>Create, edit, import and export customers.</small></div></a>
+            <a class="insight" href="/zone/meters"><span class="insight-icon amber">▤</span><div><b>Manage zone meters</b><small>Add, import, bulk-deactivate and export meters.</small></div></a>
+            <a class="insight" href="/zone/settings"><span class="insight-icon purple">⚙</span><div><b>Zone thresholds</b><small>Update high/low thresholds and alert channels.</small></div></a>
+        }
+        else
+        {
+            <a class="insight" href="/user/meters"><span class="insight-icon">▤</span><div><b>My meters &amp; readings</b><small>Inspect hourly and daily reading history.</small></div></a>
+            <a class="insight" href="/user/bills"><span class="insight-icon amber">₹</span><div><b>My bills &amp; PDFs</b><small>Review statements and download PDFs.</small></div></a>
+            <a class="insight" href="/user/profile"><span class="insight-icon purple">⚙</span><div><b>Profile &amp; preferences</b><small>Change password and notification preferences.</small></div></a>
+        }
+    </article>
+</div>
+
+@if (role is "enterprise" or "zone")
+{
+    <article class="panel" style="margin-top:15px">
+        <div class="panel-head">
+            <div>
+                <h3>@(role == "enterprise" ? "Enterprise Geographical Map" : "Assigned Zone Map")</h3>
+                <p class="muted">Click a marker to view zone customers, active meters, monthly consumption, and critical alerts. (@(string.IsNullOrWhiteSpace(googleKey) ? "OpenStreetMap / Leaflet" : "Google Maps"))</p>
+            </div>
+        </div>
+        <div id="zoneMap" class="map-box"></div>
+    </article>
+}
+
+@section Scripts {
+<script>
+const chartLabels = @Html.Raw(JsonSerializer.Serialize(Model.ChartLabels));
+const chartValues = @Html.Raw(JsonSerializer.Serialize(Model.ChartValues));
+const secondaryLabels = @Html.Raw(JsonSerializer.Serialize(Model.SecondaryLabels));
+const secondaryValues = @Html.Raw(JsonSerializer.Serialize(Model.SecondaryValues));
+const zoneLabels = @Html.Raw(JsonSerializer.Serialize(Model.ZoneLabels));
+const zoneValues = @Html.Raw(JsonSerializer.Serialize(Model.ZoneValues));
+window.mdmsCharts({ labels: chartLabels, values: chartValues, secondaryLabels, secondaryValues, zoneLabels, zoneValues });
+@if (role is "enterprise" or "zone")
+{
+    @:window.mdmsZoneMap('zoneMap', @Html.Raw(JsonSerializer.Serialize(googleKey)));
+}
+</script>
+}

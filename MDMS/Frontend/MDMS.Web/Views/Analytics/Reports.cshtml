@@ -1,0 +1,227 @@
+@using System.Text.Json
+@using MDMS.Web.Models
+@{
+    ViewData["Title"] = "Reports & Analytics";
+    var role = (string?)ViewBag.RoleKey ?? "zone";
+    var consumption = ViewBag.ConsumptionReport as ConsumptionReportVm;
+    var enterprise = ViewBag.EnterpriseReport as EnterpriseReportVm;
+    var meters = ViewBag.Meters as IReadOnlyList<MeterItemVm> ?? [];
+    var zones = ViewBag.Zones as IReadOnlyList<ZoneItemVm> ?? [];
+    DateOnly? selectedFrom = ViewBag.SelectedFrom;
+    DateOnly? selectedTo = ViewBag.SelectedTo;
+    int? selectedMeterId = ViewBag.SelectedMeterId;
+    int? selectedZoneId = ViewBag.SelectedZoneId;
+    string selectedPeriod = (string?)ViewBag.SelectedPeriod ?? "week";
+    string actionPath = role == "enterprise" ? "/enterprise/reports" : "/zone/reports";
+    string googleKey = (string?)ViewBag.GoogleMapsApiKey ?? "";
+}
+<div class="page-heading">
+    <div>
+        <div class="eyebrow">INSIGHTS / REPORTING</div>
+        <h1>Reports &amp; Analytics</h1>
+        <p class="muted">Persisted meter-reading analytics, zone comparisons, and CSV/PDF exports within your authorized scope.</p>
+    </div>
+    <div class="heading-actions">
+        <a class="btn-sm" href="/analytics/reports/download?kind=consumption&format=csv&from=@(selectedFrom?.ToString("yyyy-MM-dd"))&to=@(selectedTo?.ToString("yyyy-MM-dd"))&meterId=@selectedMeterId&zoneId=@selectedZoneId&period=@selectedPeriod">Export CSV</a>
+        <a class="btn-sm primary" href="/analytics/reports/download?kind=consumption&format=pdf&from=@(selectedFrom?.ToString("yyyy-MM-dd"))&to=@(selectedTo?.ToString("yyyy-MM-dd"))&meterId=@selectedMeterId&zoneId=@selectedZoneId&period=@selectedPeriod">Download PDF</a>
+        @if (role == "enterprise")
+        {
+            <a class="btn-sm" href="/analytics/reports/download?kind=enterprise&format=csv&from=@(selectedFrom?.ToString("yyyy-MM-dd"))&to=@(selectedTo?.ToString("yyyy-MM-dd"))">Zone Comparison CSV</a>
+            <a class="btn-sm teal" href="/analytics/reports/download?kind=enterprise&format=pdf&from=@(selectedFrom?.ToString("yyyy-MM-dd"))&to=@(selectedTo?.ToString("yyyy-MM-dd"))">Zone Comparison PDF</a>
+        }
+    </div>
+</div>
+
+@if (ViewBag.Error is string err)
+{
+    <div class="phase2-alert error"><span>⚠ @err</span></div>
+}
+
+<section class="panel" style="margin-bottom:16px">
+    <form method="get" action="@actionPath" class="toolbar">
+        <div class="form-group">
+            <label for="from">From</label>
+            <input id="from" name="from" type="date" class="input-control" value="@(selectedFrom?.ToString("yyyy-MM-dd"))" />
+        </div>
+        <div class="form-group">
+            <label for="to">To</label>
+            <input id="to" name="to" type="date" class="input-control" value="@(selectedTo?.ToString("yyyy-MM-dd"))" />
+        </div>
+        <div class="form-group">
+            <label for="period">Chart Aggregation</label>
+            <select id="period" name="period" class="input-control">
+                <option value="day" selected="@(selectedPeriod == "day")">Day (24 hourly)</option>
+                <option value="week" selected="@(selectedPeriod == "week")">Week (7 daily)</option>
+                <option value="month" selected="@(selectedPeriod == "month")">Month (weekly buckets)</option>
+                <option value="year" selected="@(selectedPeriod == "year")">Year (12 monthly)</option>
+            </select>
+        </div>
+        @if (role == "enterprise")
+        {
+            <div class="form-group">
+                <label for="zoneId">Zone</label>
+                <select id="zoneId" name="zoneId" class="input-control">
+                    <option value="">All Zones</option>
+                    @foreach (var z in zones)
+                    {
+                        <option value="@z.Id" selected="@(selectedZoneId == z.Id)">@z.Name</option>
+                    }
+                </select>
+            </div>
+        }
+        <div class="form-group">
+            <label for="meterId">Meter (optional)</label>
+            <select id="meterId" name="meterId" class="input-control">
+                <option value="">All Permitted Meters</option>
+                @foreach (var m in meters)
+                {
+                    <option value="@m.Id" selected="@(selectedMeterId == m.Id)">@m.Number — @m.OwnerName</option>
+                }
+            </select>
+        </div>
+        <div class="form-group" style="align-self:flex-end">
+            <button type="submit" class="btn-sm primary" style="padding:9px 16px">Apply filters</button>
+        </div>
+    </form>
+</section>
+
+@if (consumption is not null)
+{
+    <div class="metric-grid">
+        <article class="metric-card">
+            <div class="metric-top"><span>Selected Date Range</span></div>
+            <div class="metric-value" style="font-size:16px">@consumption.From.ToString("yyyy-MM-dd") → @consumption.To.ToString("yyyy-MM-dd")</div>
+            <div class="metric-hint">Aggregation: @consumption.Period</div>
+        </article>
+        <article class="metric-card">
+            <div class="metric-top"><span>Total Consumption</span></div>
+            <div class="metric-value">@consumption.TotalConsumption.ToString("N2") kWh</div>
+            <div class="metric-hint">@(consumption.ZoneName ?? "All Permitted Zones")</div>
+        </article>
+        <article class="metric-card">
+            <div class="metric-top"><span>Meter Filter</span></div>
+            <div class="metric-value" style="font-size:18px">@(consumption.MeterNumber ?? "All Meters")</div>
+            <div class="metric-hint">Daily rows: @consumption.Daily.Count</div>
+        </article>
+        @if (enterprise is not null)
+        {
+            <article class="metric-card">
+                <div class="metric-top"><span>Active / Inactive Users</span></div>
+                <div class="metric-value">@enterprise.ActiveUsers / @enterprise.InactiveUsers</div>
+                <div class="metric-hint">Total customers: @enterprise.TotalCustomers</div>
+            </article>
+        }
+    </div>
+
+    <div class="panel report-panel" style="margin-bottom:16px">
+        <div class="panel-head">
+            <div>
+                <h3>Consumption Trend (@consumption.Period)</h3>
+                <p class="muted">@(consumption.MeterNumber ?? consumption.ZoneName ?? "Organisation-wide")</p>
+            </div>
+        </div>
+        <div class="report-chart"><canvas id="consumptionReportChart"></canvas></div>
+    </div>
+}
+
+@if (enterprise is not null)
+{
+    <div class="panel report-panel" style="margin-bottom:16px">
+        <div class="panel-head">
+            <div>
+                <h3>Enterprise Zone Comparison</h3>
+                <p class="muted">@enterprise.From.ToString("yyyy-MM-dd") – @enterprise.To.ToString("yyyy-MM-dd") vs Previous (@enterprise.PreviousFrom.ToString("yyyy-MM-dd") – @enterprise.PreviousTo.ToString("yyyy-MM-dd"))</p>
+            </div>
+        </div>
+        <div class="report-chart"><canvas id="enterpriseCompareChart"></canvas></div>
+        <div style="overflow-x:auto;margin-top:14px">
+            <table class="data-table">
+                <thead>
+                <tr><th>Zone</th><th>Customers</th><th>Active Meters</th><th>Current Period (kWh)</th><th>Previous Period (kWh)</th></tr>
+                </thead>
+                <tbody>
+                @foreach (var z in enterprise.Zones)
+                {
+                    <tr>
+                        <td><b>@z.Name</b></td>
+                        <td>@z.Customers</td>
+                        <td>@z.ActiveMeters</td>
+                        <td>@z.Consumption.ToString("N2")</td>
+                        <td>@z.PreviousConsumption.ToString("N2")</td>
+                    </tr>
+                }
+                </tbody>
+            </table>
+        </div>
+    </div>
+}
+
+@if (consumption is not null)
+{
+    <div class="panel" style="margin-bottom:16px">
+        <div class="panel-head"><div><h3>Daily Consumption Breakdown</h3><p class="muted">Derived from persisted daily meter readings</p></div></div>
+        <div style="overflow-x:auto">
+            <table class="data-table">
+                <thead><tr><th>Date</th><th>Meters Reporting</th><th>Total Consumption (kWh)</th></tr></thead>
+                <tbody>
+                @foreach (var d in consumption.Daily)
+                {
+                    <tr>
+                        <td>@d.Date.ToString("yyyy-MM-dd")</td>
+                        <td>@d.MetersReporting</td>
+                        <td>@d.ConsumptionKwh.ToString("N3")</td>
+                    </tr>
+                }
+                </tbody>
+            </table>
+        </div>
+    </div>
+}
+
+<article class="panel">
+    <div class="panel-head"><div><h3>Zone Geographical Analytics</h3><p class="muted">Live zone markers from secured Backend API</p></div></div>
+    <div id="reportZoneMap" class="map-box"></div>
+</article>
+
+@section Scripts {
+<script>
+@if (consumption is not null)
+{
+    <text>
+    const repLabels = @Html.Raw(JsonSerializer.Serialize(consumption.Series.Select(p => p.Label)));
+    const repValues = @Html.Raw(JsonSerializer.Serialize(consumption.Series.Select(p => p.ConsumptionKwh ?? 0m)));
+    const rc = document.getElementById('consumptionReportChart');
+    if (rc) {
+        new Chart(rc, {
+            type: 'line',
+            data: { labels: repLabels, datasets: [{ label: 'Consumption (kWh)', data: repValues, borderColor: '#2b9d91', backgroundColor: 'rgba(43,157,145,.15)', fill: true, tension: .3 }] },
+            options: { responsive: true, maintainAspectRatio: false, scales: { y: { beginAtZero: true } } }
+        });
+    }
+    </text>
+}
+@if (enterprise is not null)
+{
+    <text>
+    const zNames = @Html.Raw(JsonSerializer.Serialize(enterprise.Zones.Select(z => z.Name)));
+    const zCurr = @Html.Raw(JsonSerializer.Serialize(enterprise.Zones.Select(z => z.Consumption)));
+    const zPrev = @Html.Raw(JsonSerializer.Serialize(enterprise.Zones.Select(z => z.PreviousConsumption)));
+    const ec = document.getElementById('enterpriseCompareChart');
+    if (ec) {
+        new Chart(ec, {
+            type: 'bar',
+            data: {
+                labels: zNames,
+                datasets: [
+                    { label: 'Current period (kWh)', data: zCurr, backgroundColor: '#2b9d91', borderRadius: 6 },
+                    { label: 'Previous period (kWh)', data: zPrev, backgroundColor: '#cbd9dc', borderRadius: 6 }
+                ]
+            },
+            options: { responsive: true, maintainAspectRatio: false, scales: { y: { beginAtZero: true } } }
+        });
+    }
+    </text>
+}
+window.mdmsZoneMap('reportZoneMap', @Html.Raw(JsonSerializer.Serialize(googleKey)));
+</script>
+}

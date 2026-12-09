@@ -1,0 +1,120 @@
+@using System.Security.Claims
+@{
+    var roleClaim = User.FindFirstValue(ClaimTypes.Role);
+    var roleKey = roleClaim switch
+    {
+        "Customer" => "end-user",
+        "ZoneAdmin" => "zone",
+        _ => (string?)ViewBag.RoleKey ?? "enterprise"
+    };
+    var roleName = roleKey == "end-user" ? "End-user" : roleKey == "zone" ? "Zone Admin" : "Enterprise Admin";
+    var userName = User.Identity?.Name ?? roleName;
+    var active = (string?)ViewBag.Active ?? "Dashboard";
+    string dashboard = roleKey == "end-user" ? "/user/dashboard" : roleKey == "zone" ? "/zone/dashboard" :
+"/enterprise/dashboard";
+    var links = roleKey == "end-user"
+        ? new[] { ("Dashboard", "/user/dashboard"), ("Bills & Payments", "/user/bills"), ("Meter Data", "/user/meters"),
+("Alerts", "/user/alerts"), ("Profile & Settings", "/user/profile") }
+        : roleKey == "zone"
+        ? new[] { ("Dashboard", "/zone/dashboard"), ("Meter Management", "/zone/meters"), ("Customer Management",
+"/zone/users"), ("Bills & Payments", "/zone/bills"), ("Reports & Analytics", "/zone/reports"), ("Alerts",
+"/zone/alerts"), ("Settings", "/zone/settings") }
+        : new[] { ("Dashboard", "/enterprise/dashboard"), ("Zone Management", "/enterprise/zones"), ("Meter Management",
+"/enterprise/meters"), ("User & Role Management", "/enterprise/users"), ("Bills & Payments", "/enterprise/bills"),
+("Reports & Analytics", "/enterprise/reports"), ("Alerts", "/enterprise/alerts"), ("Audit Logs",
+"/enterprise/audit-logs"), ("Settings", "/enterprise/settings") };
+    var alertsUrl = roleKey == "end-user" ? "/user/alerts" : roleKey == "zone" ? "/zone/alerts" : "/enterprise/alerts";
+}
+<!DOCTYPE html>
+<html lang="en">
+
+<head>
+    <meta charset="utf-8" />
+    <meta name="viewport" content="width=device-width, initial-scale=1" />
+    <title>@ViewData["Title"] - MDMS</title>
+    <link rel="preconnect" href="https://fonts.googleapis.com" />
+    <link
+    href="https://fonts.googleapis.com/css2?family=DM+Sans:wght@400;500;600;700&family=Manrope:wght@500;600;700;800&display=swap"
+    rel="stylesheet" />
+    <link rel="stylesheet" href="~/css/site.css" asp-append-version="true" />
+    <link rel="stylesheet" href="https://unpkg.com/leaflet@1.9.4/dist/leaflet.css" crossorigin="" />
+    <script src="https://cdn.jsdelivr.net/npm/chart.js"></script>
+    <script src="https://unpkg.com/leaflet@1.9.4/dist/leaflet.js" crossorigin=""></script>
+</head>
+
+<body>
+    <div class="app-shell">
+        <aside class="sidebar" id="sidebar">
+            <a class="brand" href="@dashboard"><span class="brand-mark">M</span><span>MDMS<small>Meter
+                intelligence</small></span></a>
+                <div class="side-label">WORKSPACE</div>
+                <nav class="nav-list">
+                    @foreach (var item in links)
+                    {
+                        <a class="nav-link @(active == item.Item1 ? "active" : "")"
+                           href="@item.Item2"><span>▦</span>@item.Item1</a>
+                    }
+                </nav>
+                <div class="side-bottom">
+                    <div class="side-label">SIGNED IN AS</div>
+                    <div class="role-option chosen" style="flex-direction:column;gap:2px">
+                        <span>@userName</span>
+                        <small class="muted">@roleName</small>
+                    </div>
+                    <a class="role-option" href="/shared/profile">⚙ <span>Profile &amp; Security</span></a>
+                    <form method="post" action="/logout">
+                        @Html.AntiForgeryToken()
+                        <button type="submit" class="logout-btn" data-no-disable="true">⎋ Sign out</button>
+                    </form>
+                    <div class="sidebar-note">Phase 2 · Authenticated &amp; Scoped</div>
+                </div>
+            </aside>
+            <main class="main-area">
+                <header class="topbar">
+                    <button class="icon-btn mobile-menu" id="menuToggle" aria-label="Toggle menu">☰</button>
+                    <div class="breadcrumb">Workspace <span>/</span><b>@active</b></div>
+                    <div class="top-actions">
+                        <span class="api-status"><i></i> JWT Secured</span>
+                        <button class="icon-btn theme-toggle" id="themeToggle" aria-label="Toggle theme">☼</button>
+                        <div class="notif-wrapper">
+                            <button type="button" class="notification-btn" id="notifToggle" aria-label="Notifications">
+                                <b id="notifBadge" style="display:none">0</b>
+                            </button>
+                            <div class="notif-dropdown" id="notifDropdown">
+                                <div
+                                    style="display:flex;justify-content:space-between;align-items:center;margin-bottom:8px">
+                                    <b style="font-size:12px">Notifications</b>
+                                    <div style="display:flex;gap:6px">
+                                        <button type="button" id="notifMarkAllBtn" class="btn-sm">Mark all read</button>
+                                        <a href="@alertsUrl" class="btn-sm">View all</a>
+                                    </div>
+                                </div>
+                                <div id="notifDropdownList"></div>
+                            </div>
+                        </div>
+                        <a class="avatar" href="/shared/profile" title="Profile & Settings">@userName.Substring(0,
+                                                                                1).ToUpperInvariant()</a>
+                        </div>
+                    </header>
+                    <section class="content-area">
+                        @if (TempData["Success"] is string okMsg)
+                        {
+                            <div class="phase2-alert success"><span>✓ @okMsg</span></div>
+                        }
+                        @if (TempData["Error"] is string errMsg)
+                        {
+                            <div class="phase2-alert error"><span>⚠ @errMsg</span></div>
+                        }
+                        @RenderBody()
+                    </section>
+                    <footer class="footer">
+                        <span>MDMS · Meter Data Management System</span>
+                        <span>Phase 2 · Behaviour &amp; Access</span>
+                    </footer>
+                </main>
+            </div>
+            <script src="~/js/site.js" asp-append-version="true"></script>
+            @await RenderSectionAsync("Scripts", required: false)
+        </body>
+
+    </html>

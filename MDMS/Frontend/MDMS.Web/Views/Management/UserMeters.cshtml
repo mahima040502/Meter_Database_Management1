@@ -1,0 +1,128 @@
+@using System.Text.Json
+@{
+    ViewData["Title"] = "My Meters & Readings";
+    var meters = ViewBag.Meters as IReadOnlyList<MeterItemVm> ?? [];
+    var selected = ViewBag.SelectedMeter as MeterItemVm;
+    var usage = ViewBag.Usage as UsageComparisonVm;
+    var readings = (PagedDto<ReadingItemVm>)ViewBag.Readings;
+    string period = (string?)ViewBag.Period ?? "week";
+    string interval = (string?)ViewBag.Interval ?? "daily";
+}
+<div class="page-heading">
+    <div>
+        <div class="eyebrow">END-USER / METER DATA</div>
+        <h1>My Meters &amp; Readings</h1>
+        <p class="muted">Inspect your assigned smart meters and persisted consumption history.</p>
+    </div>
+</div>
+
+@if (ViewBag.Error is string err)
+{
+    <div class="phase2-alert error"><span>⚠ @err</span></div>
+}
+
+@if (meters.Count == 0)
+{
+    <section class="panel"><div class="empty-state"><b>No meters assigned</b><p>Contact your Zone Admin for meter assignment.</p></div></section>
+}
+else
+{
+    <section class="panel" style="margin-bottom:16px">
+        <form method="get" action="/user/meters" class="toolbar">
+            <label for="meterId" style="font-weight:700;font-size:12px">Select Meter:</label>
+            <select id="meterId" name="meterId" class="input-control" onchange="this.form.submit()">
+                @foreach (var m in meters)
+                {
+                    <option value="@m.Id" selected="@(selected?.Id == m.Id)">@m.Number — @m.TariffCategory (@(m.IsActive ? "Active" : "Inactive"))</option>
+                }
+            </select>
+            <input type="hidden" name="period" value="@period" />
+            <input type="hidden" name="interval" value="@interval" />
+        </form>
+        @if (selected is not null)
+        {
+            <div class="metric-grid" style="margin-bottom:0">
+                <article class="metric-card"><div class="metric-top"><span>Meter Number</span></div><div class="metric-value" style="font-size:18px">@selected.Number</div></article>
+                <article class="metric-card"><div class="metric-top"><span>Last Reading</span></div><div class="metric-value">@selected.LastReading.ToString("N2") kWh</div></article>
+                <article class="metric-card"><div class="metric-top"><span>Tariff</span></div><div class="metric-value" style="font-size:18px">@selected.TariffCategory</div></article>
+                <article class="metric-card"><div class="metric-top"><span>Installed</span></div><div class="metric-value" style="font-size:18px">@selected.InstalledOn.ToString("yyyy-MM-dd")</div></article>
+            </div>
+        }
+    </section>
+
+    @if (selected is not null)
+    {
+        <section class="panel" style="margin-bottom:16px">
+            <div class="panel-head">
+                <div><h3>Usage Comparison (@period)</h3><p class="muted">@selected.Number</p></div>
+                <div style="display:flex;gap:6px">
+                    <a class="btn-sm @(period == "day" ? "primary" : "")" href="/user/meters?meterId=@selected.Id&period=day&interval=@interval">Day</a>
+                    <a class="btn-sm @(period == "week" ? "primary" : "")" href="/user/meters?meterId=@selected.Id&period=week&interval=@interval">Week</a>
+                    <a class="btn-sm @(period == "month" ? "primary" : "")" href="/user/meters?meterId=@selected.Id&period=month&interval=@interval">Month</a>
+                </div>
+            </div>
+            <div class="chart-wrap"><canvas id="userMeterChart"></canvas></div>
+        </section>
+
+        <section class="panel">
+            <div class="panel-head">
+                <div><h3>Readings (@interval)</h3><p class="muted">@readings.TotalCount record(s)</p></div>
+                <div style="display:flex;gap:6px">
+                    <a class="btn-sm @(interval == "daily" ? "primary" : "")" href="/user/meters?meterId=@selected.Id&period=@period&interval=daily">Daily</a>
+                    <a class="btn-sm @(interval == "hourly" ? "primary" : "")" href="/user/meters?meterId=@selected.Id&period=@period&interval=hourly">Hourly</a>
+                </div>
+            </div>
+            <div style="overflow-x:auto">
+                <table class="data-table">
+                    <thead><tr><th>Timestamp (UTC)</th><th>Interval</th><th>Register (kWh)</th><th>Consumption (kWh)</th><th>Source</th></tr></thead>
+                    <tbody>
+                    @foreach (var r in readings.Items)
+                    {
+                        <tr>
+                            <td>@r.Timestamp.ToString("yyyy-MM-dd HH:mm")</td>
+                            <td>@r.Interval</td>
+                            <td>@r.ReadingKwh.ToString("N3")</td>
+                            <td><b>@r.ConsumptionKwh.ToString("N3")</b></td>
+                            <td>@r.Source</td>
+                        </tr>
+                    }
+                    </tbody>
+                </table>
+            </div>
+            <div class="pagination-bar">
+                <span>Page @readings.Page of @readings.TotalPages · @readings.TotalCount total</span>
+                <div class="page-links">
+                    @if (readings.Page > 1)
+                    {
+                        <a class="btn-sm" href="/user/meters?meterId=@selected.Id&period=@period&interval=@interval&page=@(readings.Page - 1)">← Prev</a>
+                    }
+                    @if (readings.Page < readings.TotalPages)
+                    {
+                        <a class="btn-sm" href="/user/meters?meterId=@selected.Id&period=@period&interval=@interval&page=@(readings.Page + 1)">Next →</a>
+                    }
+                </div>
+            </div>
+        </section>
+    }
+}
+
+@section Scripts {
+<script>
+@if (usage is not null)
+{
+    <text>
+    new Chart(document.getElementById('userMeterChart'), {
+        type: 'line',
+        data: {
+            labels: @Html.Raw(JsonSerializer.Serialize(usage.Current.Points.Select(p => p.Label))),
+            datasets: [
+                { label: 'Current', data: @Html.Raw(JsonSerializer.Serialize(usage.Current.Points.Select(p => p.ConsumptionKwh ?? 0m))), borderColor: '#2b9d91', tension: .3 },
+                { label: 'Previous', data: @Html.Raw(JsonSerializer.Serialize(usage.Previous.Points.Select(p => p.ConsumptionKwh ?? 0m))), borderColor: '#9fb1bd', borderDash: [5,5], tension: .3 }
+            ]
+        },
+        options: { responsive: true, maintainAspectRatio: false, scales: { y: { beginAtZero: true } } }
+    });
+    </text>
+}
+</script>
+}

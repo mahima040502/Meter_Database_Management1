@@ -1,0 +1,50 @@
+@using MDMS.Web.Services.ApiClient
+@{
+    ViewData["Title"] = "Bulk Meter Commands";
+    var meters = ViewBag.Meters as List<MeterOptionItem> ?? new List<MeterOptionItem>();
+}
+
+<div class="container py-4">
+    <h2 class="mb-3">Bulk Meter Command Management</h2>
+
+    @if (TempData["Error"] is string errMsg)
+    {
+        <div class="alert alert-danger">@errMsg</div>
+    }
+
+    <form asp-action="BulkCommands" method="post" class="card">
+        @Html.AntiForgeryToken()
+        <div class="card-body">
+            <div class="mb-3">
+                <label class="form-label">Command Type</label>
+                <select name="commandType" class="form-select" required>
+                    <option value="PingMeter">Ping Meter</option>
+                    <option value="RequestLatestReading">Request Latest Reading</option>
+                </select>
+            </div>
+
+            <div class="mb-3">
+                <label class="form-label">Select Meters</label>
+                <div class="border rounded p-3" style="max-height: 300px; overflow-y: auto;">
+                    @if (meters.Count == 0)
+                    {
+                        <div class="text-muted">No meters available in your scope.</div>
+                    }
+                    else
+                    {
+                        foreach (var m in meters)
+                        {
+                            <div class="form-check">
+                                <input class="form-check-input" type="checkbox" name="meterIds" value="@m.Id"
+                                       id="meter_@m.Id" />
+                                <label class="form-check-label" for="meter_@m.Id">@m.Number — @m.Address</label>
+                            </div>
+                        }
+                    }
+                </div>
+            </div>
+
+            <button type="submit" class="btn btn-primary">Submit Bulk Command</button>
+        </div>
+    </form>
+</div>

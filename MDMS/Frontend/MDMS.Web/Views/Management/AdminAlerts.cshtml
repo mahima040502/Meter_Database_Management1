@@ -1,0 +1,155 @@
+@model PagedDto<AlertItemVm>
+@{
+    ViewData["Title"] = "Alerts & Notifications";
+    var role = (string?)ViewBag.RoleKey ?? "zone";
+    string prefix = role == "enterprise" ? "/enterprise" : "/zone";
+    string search = (string?)ViewBag.Search ?? "";
+    string severity = (string?)ViewBag.Severity ?? "";
+    string status = (string?)ViewBag.Status ?? "";
+    int? zoneId = ViewBag.ZoneId;
+    string sortBy = (string?)ViewBag.SortBy ?? "timestamp";
+    bool descending = ViewBag.Descending is true;
+    bool unreadOnly = ViewBag.UnreadOnly is true;
+    var zones = ViewBag.Zones as IReadOnlyList<ZoneItemVm> ?? [];
+    var notifications = ViewBag.Notifications as IReadOnlyList<InboxNotificationVm> ?? [];
+}
+<div class="page-heading">
+    <div>
+        <div class="eyebrow">@role.ToUpperInvariant() / MONITORING</div>
+        <h1>Alerts &amp; Notifications</h1>
+        <p class="muted">Persisted meter alerts (read-only in Phase 2) and administrative inbox notifications. (@Model.TotalCount alert(s))</p>
+    </div>
+</div>
+
+@if (ViewBag.Error is string err)
+{
+    <div class="phase2-alert error"><span>⚠ @err</span></div>
+}
+
+<section class="panel" style="margin-bottom:16px">
+    <div class="panel-head">
+        <div><h3>Inbox Notifications</h3><p class="muted">Operational notices persisted in PostgreSQL</p></div>
+        <div style="display:flex;gap:8px">
+            <a class="btn-sm @(!unreadOnly ? "primary" : "")" href="@prefix/alerts?unreadOnly=false">All</a>
+            <a class="btn-sm @(unreadOnly ? "primary" : "")" href="@prefix/alerts?unreadOnly=true">Unread</a>
+            <button type="button" class="btn-sm teal" onclick="markAllAdminNotifs()">Mark All Read</button>
+        </div>
+    </div>
+    @if (notifications.Count == 0)
+    {
+        <p class="muted">No inbox notifications in this filter.</p>
+    }
+    else
+    {
+        @foreach (var n in notifications.Take(10))
+        {
+            <div class="notification-row @(n.IsRead ? "" : "unread")">
+                <span class="notification-icon info">🔔</span>
+                <div class="notification-content">
+                    <div class="notification-title">
+                        <b>@n.Type</b>
+                        <span class="severity-pill @(n.IsRead ? "info" : "warning")">@(n.IsRead ? "Read" : "Unread")</span>
+                    </div>
+                    <p>@n.Message</p>
+                    <small>@n.Timestamp.ToString("yyyy-MM-dd HH:mm") UTC</small>
+                </div>
+                @if (!n.IsRead)
+                {
+                    <button type="button" class="btn-sm" onclick="markOneAdminNotif(@n.Id)">Mark Read</button>
+                }
+            </div>
+        }
+    }
+</section>
+
+<section class="panel">
+    <div class="panel-head"><div><h3>Persisted Alerts</h3><p class="muted">Filterable server-side alert log (automatic threshold generation is Phase 3)</p></div></div>
+    <form method="get" action="@prefix/alerts" class="toolbar">
+        <input class="input-control" type="search" name="search" value="@search" placeholder="Search type, message, zone..." style="min-width:220px" />
+        @if (role == "enterprise")
+        {
+            <select name="zoneId" class="input-control">
+                <option value="">All zones</option>
+                @foreach (var z in zones)
+                {
+                    <option value="@z.Id" selected="@(zoneId == z.Id)">@z.Name</option>
+                }
+            </select>
+        }
+        <select name="severity" class="input-control">
+            <option value="">All severities</option>
+            <option value="Critical" selected="@(severity == "Critical")">Critical</option>
+            <option value="Warning" selected="@(severity == "Warning")">Warning</option>
+            <option value="Info" selected="@(severity == "Info")">Info</option>
+        </select>
+        <select name="status" class="input-control">
+            <option value="">All statuses</option>
+            <option value="Pending" selected="@(status == "Pending")">Pending</option>
+            <option value="Resolved" selected="@(status == "Resolved")">Resolved</option>
+        </select>
+        <select name="sortBy" class="input-control">
+            <option value="timestamp" selected="@(sortBy == "timestamp")">Sort: Time</option>
+            <option value="severity" selected="@(sortBy == "severity")">Sort: Severity</option>
+            <option value="status" selected="@(sortBy == "status")">Sort: Status</option>
+        </select>
+        <select name="descending" class="input-control">
+            <option value="true" selected="@descending">Newest / Highest first</option>
+            <option value="false" selected="@(!descending)">Oldest / Lowest first</option>
+        </select>
+        <button type="submit" class="btn-sm primary">Filter</button>
+        <a href="@prefix/alerts" class="btn-sm">Reset</a>
+    </form>
+
+    @if (Model.Items.Count == 0)
+    {
+        <div class="empty-state"><b>No alerts found</b><p>Adjust your search or filter criteria.</p></div>
+    }
+    else
+    {
+        <div style="overflow-x:auto">
+            <table class="data-table">
+                <thead><tr><th>Timestamp (UTC)</th><th>Zone</th><th>Type</th><th>Severity</th><th>Status</th><th>Message</th></tr></thead>
+                <tbody>
+                @foreach (var a in Model.Items)
+                {
+                    <tr>
+                        <td>@a.Timestamp.ToString("yyyy-MM-dd HH:mm")</td>
+                        <td>@a.ZoneName</td>
+                        <td><b>@a.Type</b></td>
+                        <td><span class="status-pill @a.Severity.ToLowerInvariant()">@a.Severity</span></td>
+                        <td><span class="status-pill @a.Status.ToLowerInvariant()">@a.Status</span></td>
+                        <td>@a.Message</td>
+                    </tr>
+                }
+                </tbody>
+            </table>
+        </div>
+
+        <div class="pagination-bar">
+            <span>Page @Model.Page of @Model.TotalPages · @Model.TotalCount total record(s)</span>
+            <div class="page-links">
+                @if (Model.Page > 1)
+                {
+                    <a class="btn-sm" href="@prefix/alerts?search=@Uri.EscapeDataString(search)&severity=@Uri.EscapeDataString(severity)&status=@Uri.EscapeDataString(status)&zoneId=@zoneId&sortBy=@sortBy&descending=@descending&page=@(Model.Page - 1)">← Prev</a>
+                }
+                @if (Model.Page < Model.TotalPages)
+                {
+                    <a class="btn-sm" href="@prefix/alerts?search=@Uri.EscapeDataString(search)&severity=@Uri.EscapeDataString(severity)&status=@Uri.EscapeDataString(status)&zoneId=@zoneId&sortBy=@sortBy&descending=@descending&page=@(Model.Page + 1)">Next →</a>
+                }
+            </div>
+        </div>
+    }
+</section>
+
+@section Scripts {
+<script>
+async function markOneAdminNotif(id) {
+    const res = await fetch(`/notifications/${id}/read`, { method: 'POST' });
+    if (res.ok) location.reload();
+}
+async function markAllAdminNotifs() {
+    const res = await fetch('/notifications/read-all', { method: 'POST' });
+    if (res.ok) location.reload();
+}
+</script>
+}

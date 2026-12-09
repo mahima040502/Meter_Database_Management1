@@ -1,0 +1,69 @@
+@model IReadOnlyList<InboxNotificationVm>
+@{
+    ViewData["Title"] = "Notifications";
+    string filter = (string?)ViewBag.Filter ?? "all";
+}
+<div class="page-heading">
+    <div>
+        <div class="eyebrow">END-USER / NOTIFICATIONS</div>
+        <h1>Notifications</h1>
+        <p class="muted">Persisted billing, payment, high-consumption, and maintenance messages.</p>
+    </div>
+    <div class="heading-actions">
+        <button type="button" class="btn-sm teal" onclick="markAllUserNotifs()">Mark All as Read</button>
+    </div>
+</div>
+
+@if (ViewBag.Error is string err)
+{
+    <div class="phase2-alert error"><span>⚠ @err</span></div>
+}
+
+<div class="filter-bar">
+    <div class="filter-tabs">
+        <a class="@(filter == "all" ? "active" : "")" href="/user/alerts?filter=all">All notifications</a>
+        <a class="@(filter == "unread" ? "active" : "")" href="/user/alerts?filter=unread">Unread</a>
+    </div>
+    <span class="muted">@Model.Count record(s)</span>
+</div>
+
+<div class="panel alerts-table">
+    @if (Model.Count == 0)
+    {
+        <div class="empty-state"><b>No notifications found</b><p>There are no notifications in this filter.</p></div>
+    }
+    else
+    {
+        @foreach (var n in Model)
+        {
+            <div class="notification-row @(n.IsRead ? "" : "unread")" id="notif-row-@n.Id">
+                <span class="notification-icon @(n.Type.Contains("High") ? "warning" : "info")">🔔</span>
+                <div class="notification-content">
+                    <div class="notification-title">
+                        <b>@n.Type</b>
+                        <span class="severity-pill @(n.IsRead ? "info" : "warning")">@(n.IsRead ? "Read" : "Unread")</span>
+                    </div>
+                    <p>@n.Message</p>
+                    <small>@n.Timestamp.ToString("yyyy-MM-dd HH:mm") UTC</small>
+                </div>
+                @if (!n.IsRead)
+                {
+                    <button type="button" class="btn-sm" onclick="markOneNotif(@n.Id)">Mark as Read</button>
+                }
+            </div>
+        }
+    }
+</div>
+
+@section Scripts {
+<script>
+async function markOneNotif(id) {
+    const res = await fetch(`/notifications/${id}/read`, { method: 'POST' });
+    if (res.ok) location.reload();
+}
+async function markAllUserNotifs() {
+    const res = await fetch('/notifications/read-all', { method: 'POST' });
+    if (res.ok) location.reload();
+}
+</script>
+}

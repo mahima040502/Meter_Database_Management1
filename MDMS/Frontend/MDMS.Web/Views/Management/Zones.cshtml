@@ -1,0 +1,104 @@
+@model PagedDto<ZoneItemVm>
+@{
+    ViewData["Title"] = "Zone Management";
+    string search = (string?)ViewBag.Search ?? "";
+    string status = (string?)ViewBag.Status ?? "";
+    string sortBy = (string?)ViewBag.SortBy ?? "name";
+    bool descending = ViewBag.Descending is true;
+}
+<div class="page-heading">
+    <div>
+        <div class="eyebrow">ENTERPRISE / ZONES</div>
+        <h1>Zone Management</h1>
+        <p class="muted">Create, edit, and activate/deactivate operational zones. (@Model.TotalCount total)</p>
+    </div>
+    <div class="heading-actions">
+        <a class="btn btn-dark" href="/enterprise/zones/new">+ Add Zone</a>
+    </div>
+</div>
+
+@if (ViewBag.Error is string err)
+{
+    <div class="phase2-alert error"><span>⚠ @err</span></div>
+}
+
+<section class="panel" style="margin-bottom:16px">
+    <form method="get" action="/enterprise/zones" class="toolbar">
+        <input class="input-control" type="search" name="search" value="@search" placeholder="Search zone, location, pincode..." style="min-width:240px" />
+        <select name="status" class="input-control">
+            <option value="">All statuses</option>
+            <option value="Active" selected="@(status == "Active")">Active</option>
+            <option value="Inactive" selected="@(status == "Inactive")">Inactive</option>
+        </select>
+        <select name="sortBy" class="input-control">
+            <option value="name" selected="@(sortBy == "name")">Sort: Name</option>
+            <option value="location" selected="@(sortBy == "location")">Sort: Location</option>
+            <option value="status" selected="@(sortBy == "status")">Sort: Status</option>
+            <option value="id" selected="@(sortBy == "id")">Sort: ID</option>
+        </select>
+        <select name="descending" class="input-control">
+            <option value="false" selected="@(!descending)">Ascending</option>
+            <option value="true" selected="@descending">Descending</option>
+        </select>
+        <button type="submit" class="btn-sm primary">Filter</button>
+        <a href="/enterprise/zones" class="btn-sm">Reset</a>
+    </form>
+
+    @if (Model.Items.Count == 0)
+    {
+        <div class="empty-state"><b>No zones found</b><p>Adjust your search or create a new zone.</p></div>
+    }
+    else
+    {
+        <div style="overflow-x:auto">
+            <table class="data-table">
+                <thead>
+                <tr>
+                    <th>ID</th><th>Name</th><th>Location</th><th>Pincode</th><th>Zone Admin</th>
+                    <th>Customers</th><th>Meters (Active)</th><th>Status</th><th>Actions</th>
+                </tr>
+                </thead>
+                <tbody>
+                @foreach (var z in Model.Items)
+                {
+                    <tr>
+                        <td>#@z.Id</td>
+                        <td><b>@z.Name</b></td>
+                        <td>@z.Location</td>
+                        <td>@z.Pincode</td>
+                        <td>@(z.AdminName ?? "Unassigned")</td>
+                        <td>@z.CustomerCount</td>
+                        <td>@z.MeterCount (@z.ActiveMeterCount active)</td>
+                        <td><span class="status-pill @(z.IsActive ? "active" : "inactive")">@(z.IsActive ? "Active" : "Inactive")</span></td>
+                        <td style="white-space:nowrap">
+                            <a class="btn-sm" href="/enterprise/zones/@z.Id/edit">Edit</a>
+                            <form method="post" action="/enterprise/zones/@z.Id/status" style="display:inline"
+                                  onsubmit="return confirm('@(z.IsActive ? $"Deactivate zone {z.Name}? Affected meters: {z.MeterCount} total ({z.ActiveMeterCount} active)." : $"Activate zone {z.Name}?")');">
+                                @Html.AntiForgeryToken()
+                                <input type="hidden" name="isActive" value="@(z.IsActive ? "false" : "true")" />
+                                <button type="submit" class="btn-sm @(z.IsActive ? "danger" : "teal")" data-no-disable="true">
+                                    @(z.IsActive ? "Deactivate" : "Activate")
+                                </button>
+                            </form>
+                        </td>
+                    </tr>
+                }
+                </tbody>
+            </table>
+        </div>
+
+        <div class="pagination-bar">
+            <span>Page @Model.Page of @Model.TotalPages · @Model.TotalCount total record(s)</span>
+            <div class="page-links">
+                @if (Model.Page > 1)
+                {
+                    <a class="btn-sm" href="/enterprise/zones?search=@Uri.EscapeDataString(search)&status=@Uri.EscapeDataString(status)&sortBy=@sortBy&descending=@descending&page=@(Model.Page - 1)">← Prev</a>
+                }
+                @if (Model.Page < Model.TotalPages)
+                {
+                    <a class="btn-sm" href="/enterprise/zones?search=@Uri.EscapeDataString(search)&status=@Uri.EscapeDataString(status)&sortBy=@sortBy&descending=@descending&page=@(Model.Page + 1)">Next →</a>
+                }
+            </div>
+        </div>
+    }
+</section>

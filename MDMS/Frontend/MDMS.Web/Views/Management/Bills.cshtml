@@ -1,0 +1,369 @@
+@* @model PagedDto<ScopedBillItemVm>
+@{
+    ViewData["Title"] = "Bills & Payments";
+    var role = (string?)ViewBag.RoleKey ?? "end-user";
+    string prefix = role == "enterprise" ? "/enterprise" : role == "zone" ? "/zone" : "/user";
+    string search = (string?)ViewBag.Search ?? "";
+    string status = (string?)ViewBag.Status ?? "";
+    string month = (string?)ViewBag.Month ?? "";
+    int? zoneId = ViewBag.ZoneId;
+    string sortBy = (string?)ViewBag.SortBy ?? "month";
+    bool descending = ViewBag.Descending is true;
+    var zones = ViewBag.Zones as IReadOnlyList<ZoneItemVm> ?? [];
+}
+<div class="page-heading">
+    <div>
+        <div class="eyebrow">@role.ToUpperInvariant() / BILLS (READ-ONLY)</div>
+        <h1>Bills &amp; Statements</h1>
+        <p class="muted">Persisted Phase 1/2 billing statements and daily breakdowns. (@Model.TotalCount total)</p>
+    </div>
+</div>
+
+@if (ViewBag.Error is string err)
+{
+    <div class="phase2-alert error"><span>⚠ @err</span></div>
+}
+
+<section class="panel">
+    <form method="get" action="@prefix/bills" class="toolbar">
+        <input class="input-control" type="search" name="search" value="@search"
+               placeholder="Search bill #, customer, status..." style="min-width:220px" />
+        <input class="input-control" type="month" name="month" value="@month" />
+        @if (role == "enterprise")
+        {
+            <select name="zoneId" class="input-control">
+                <option value="">All zones</option>
+                @foreach (var z in zones)
+                {
+                    <option value="@z.Id" selected="@(zoneId == z.Id)">@z.Name</option>
+                }
+            </select>
+        }
+        <select name="status" class="input-control">
+            <option value="">All statuses</option>
+            <option value="Paid" selected="@(status == "Paid")">Paid</option>
+            <option value="Pending" selected="@(status == "Pending")">Pending</option>
+            <option value="Overdue" selected="@(status == "Overdue")">Overdue</option>
+        </select>
+        <select name="sortBy" class="input-control">
+            <option value="month" selected="@(sortBy == "month")">Sort: Month</option>
+            <option value="amount" selected="@(sortBy == "amount")">Sort: Amount</option>
+            <option value="duedate" selected="@(sortBy == "duedate")">Sort: Due Date</option>
+            <option value="status" selected="@(sortBy == "status")">Sort: Status</option>
+            @if (role != "end-user")
+            {
+                <option value="customer" selected="@(sortBy == "customer")">Sort: Customer</option>
+            }
+        </select>
+        <select name="descending" class="input-control">
+            <option value="true" selected="@descending">Newest / Highest first</option>
+            <option value="false" selected="@(!descending)">Oldest / Lowest first</option>
+        </select>
+        <button type="submit" class="btn-sm primary">Filter</button>
+        <a href="@prefix/bills" class="btn-sm">Reset</a>
+    </form>
+
+    @if (Model.Items.Count == 0)
+    {
+        <div class="empty-state"><b>No bills found</b>
+            <p>No statements matched your current filters.</p>
+        </div>
+    }
+    else
+    {
+        <div style="overflow-x:auto">
+            <table class="data-table">
+                <thead>
+                    <tr>
+                        <th>Bill #</th>
+                        @if (role != "end-user")
+                        {
+                            <th>Customer</th>
+                            <th>Zone</th>
+                        }
+                        <th>Month</th>
+                        <th>Amount</th>
+                        <th>Due Date</th>
+                        <th>Paid On</th>
+                        <th>Status</th>
+                        <th>Actions</th>
+                    </tr>
+                </thead>
+                <tbody>
+                    @foreach (var b in Model.Items)
+                    {
+                        <tr>
+                            <td>#@b.Id</td>
+                            @if (role != "end-user")
+                            {
+                                <td>@b.CustomerName<br /><small class="muted">@b.CustomerEmail</small>
+                                </td>
+                                <td>@(b.ZoneName ?? "—")</td>
+                            }
+                            <td>@b.Month.ToString("yyyy-MM")</td>
+                            <td><b>₹ @b.Amount.ToString("N2")</b></td>
+                            <td>@b.DueDate.ToString("yyyy-MM-dd")</td>
+                            <td>@(b.PaidOn?.ToString("yyyy-MM-dd") ?? "—")</td>
+                            <td><span class="status-pill @b.Status.ToLowerInvariant()">@b.Status</span></td>
+                            <td style="white-space:nowrap">
+                                <a class="btn-sm" href="@prefix/bills/@b.Id">View</a>
+                                <a class="btn-sm primary" href="/bills/@b.Id/pdf">PDF</a>
+                            </td>
+                        </tr>
+                    }
+                </tbody>
+            </table>
+        </div>
+
+        <div class="pagination-bar">
+            <span>Page @Model.Page of @Model.TotalPages · @Model.TotalCount total record(s)</span>
+            <div class="page-links">
+                @if (Model.Page > 1)
+                {
+                    <a class="btn-sm"
+                       href="@prefix/bills?search=@Uri.EscapeDataString(search)&status=@Uri.EscapeDataString(status)&month=@Uri.EscapeDataString(month)&zoneId=@zoneId&sortBy=@sortBy&descending=@descending&page=@(Model.Page - 1)">←
+                        Prev</a>
+                    }
+                    @if (Model.Page < Model.TotalPages)
+                    {
+                        <a class="btn-sm"
+                           href="@prefix/bills?search=@Uri.EscapeDataString(search)&status=@Uri.EscapeDataString(status)&month=@Uri.EscapeDataString(month)&zoneId=@zoneId&sortBy=@sortBy&descending=@descending&page=@(Model.Page + 1)">Next
+                            →</a>
+                        }
+                    </div>
+                </div>
+            }
+        </section>  *@
+
+
+@model PagedDto<ScopedBillItemVm>
+@{
+    ViewData["Title"] = "Bills & Payments";
+    var role = (string?)ViewBag.RoleKey ?? "end-user";
+    string prefix = role == "enterprise" ? "/enterprise" : role == "zone" ? "/zone" : "/user";
+
+    string search = (string?)ViewBag.Search ?? "";
+    string status = (string?)ViewBag.Status ?? "";
+    string month = (string?)ViewBag.Month ?? "";
+    int? zoneId = ViewBag.ZoneId;
+    string sortBy = (string?)ViewBag.SortBy ?? "month";
+    bool descending = ViewBag.Descending is true;
+
+    var zones = ViewBag.Zones as IReadOnlyList<ZoneItemVm> ?? [];
+}
+
+<div class="page-heading">
+    <div>
+        <div class="eyebrow">@role.ToUpperInvariant() / BILLS & PAYMENTS</div>
+        <h1>Bills &amp; Statements</h1>
+        <p class="muted">
+            Persisted Phase 1/2 billing statements and daily breakdowns.
+            (@Model.TotalCount total)
+        </p>
+    </div>
+</div>
+
+@if (ViewBag.Error is string err)
+{
+    <div class="phase2-alert error">
+        <span>⚠ @err</span>
+    </div>
+}
+
+<section class="panel">
+
+    <!-- Search and Filters -->
+    <form method="get" action="@prefix/bills" class="toolbar">
+
+        <input class="input-control" type="search" name="search" value="@search"
+               placeholder="Search bill #, customer, status..." style="min-width:220px" />
+
+        <input class="input-control" type="month" name="month" value="@month" />
+
+        @if (role == "enterprise")
+        {
+            <select name="zoneId" class="input-control">
+                <option value="">All zones</option>
+                @foreach (var z in zones)
+                {
+                    <option value="@z.Id" selected="@(zoneId == z.Id)">
+                        @z.Name
+                    </option>
+                }
+            </select>
+        }
+
+        <select name="status" class="input-control">
+            <option value="">All statuses</option>
+            <option value="Paid" selected="@(status == "Paid")">Paid</option>
+            <option value="Pending" selected="@(status == "Pending")">Pending</option>
+            <option value="Overdue" selected="@(status == "Overdue")">Overdue</option>
+        </select>
+
+        <select name="sortBy" class="input-control">
+            <option value="month" selected="@(sortBy == "month")">Sort: Month</option>
+            <option value="amount" selected="@(sortBy == "amount")">Sort: Amount</option>
+            <option value="duedate" selected="@(sortBy == "duedate")">Sort: Due Date</option>
+            <option value="status" selected="@(sortBy == "status")">Sort: Status</option>
+
+            @if (role != "end-user")
+            {
+                <option value="customer" selected="@(sortBy == "customer")">
+                    Sort: Customer
+                </option>
+            }
+        </select>
+
+        <select name="descending" class="input-control">
+            <option value="true" selected="@descending">
+                Newest / Highest first
+            </option>
+            <option value="false" selected="@(!descending)">
+                Oldest / Lowest first
+            </option>
+        </select>
+
+        <button type="submit" class="btn-sm primary">Filter</button>
+
+        <a href="@prefix/bills" class="btn-sm">Reset</a>
+
+    </form>
+
+    <!-- Bills Table -->
+    @if (Model.Items.Count == 0)
+    {
+        <div class="empty-state">
+            <b>No bills found</b>
+            <p>No statements matched your current filters.</p>
+        </div>
+    }
+    else
+    {
+        <div style="overflow-x:auto">
+
+            <table class="data-table">
+
+                <thead>
+                    <tr>
+                        <th>Bill #</th>
+
+                        @if (role != "end-user")
+                        {
+                            <th>Customer</th>
+                            <th>Zone</th>
+                        }
+
+                        <th>Month</th>
+                        <th>Amount</th>
+                        <th>Due Date</th>
+                        <th>Paid On</th>
+                        <th>Status</th>
+                        <th>Actions</th>
+                    </tr>
+                </thead>
+
+                <tbody>
+
+                    @foreach (var b in Model.Items)
+                    {
+                        bool isPaid = string.Equals(
+                            b.Status,
+                            "Paid",
+                            StringComparison.OrdinalIgnoreCase
+                        );
+
+                        <tr>
+
+                            <td>#@b.Id</td>
+
+                            @if (role != "end-user")
+                            {
+                                <td>
+                                    @b.CustomerName
+                                    <br />
+                                    <small class="muted">
+                                        @b.CustomerEmail
+                                    </small>
+                                </td>
+
+                                <td>@(b.ZoneName ?? "—")</td>
+                            }
+
+                            <td>@b.Month.ToString("yyyy-MM")</td>
+
+                            <td>
+                                <b>₹ @b.Amount.ToString("N2")</b>
+                            </td>
+
+                            <td>@b.DueDate.ToString("yyyy-MM-dd")</td>
+
+                            <td>
+                                @(b.PaidOn?.ToString("yyyy-MM-dd") ?? "—")
+                            </td>
+
+                            <td>
+                                <span class="status-pill @b.Status.ToLowerInvariant()">
+                                    @b.Status
+                                </span>
+                            </td>
+
+                            <!-- Actions -->
+                            <td style="white-space:nowrap">
+
+                                @if (!isPaid)
+                                {
+                                    <a class="btn-sm primary" href="/Phase3/Pay?billId=@b.Id">
+                                        Pay Now
+                                    </a>
+                                }
+
+                                <a class="btn-sm" href="@prefix/bills/@b.Id">
+                                    View
+                                </a>
+
+                                <a class="btn-sm primary" href="/bills/@b.Id/pdf">
+                                    PDF
+                                </a>
+
+                            </td>
+
+                        </tr>
+                    }
+
+                </tbody>
+
+            </table>
+
+        </div>
+
+        <!-- Pagination -->
+        <div class="pagination-bar">
+
+            <span>
+                Page @Model.Page of @Model.TotalPages ·
+                @Model.TotalCount total record(s)
+            </span>
+
+            <div class="page-links">
+
+                @if (Model.Page > 1)
+                {
+                    <a class="btn-sm"
+                       href="@prefix/bills?search=@Uri.EscapeDataString(search)&status=@Uri.EscapeDataString(status)&month=@Uri.EscapeDataString(month)&zoneId=@zoneId&sortBy=@sortBy&descending=@descending&page=@(Model.Page - 1)">
+                        ← Prev
+                    </a>
+                }
+
+                @if (Model.Page < Model.TotalPages)
+                {
+                    <a class="btn-sm"
+                       href="@prefix/bills?search=@Uri.EscapeDataString(search)&status=@Uri.EscapeDataString(status)&month=@Uri.EscapeDataString(month)&zoneId=@zoneId&sortBy=@sortBy&descending=@descending&page=@(Model.Page + 1)">
+                        Next →
+                    </a>
+                }
+
+            </div>
+        </div>
+    }
+
+</section>

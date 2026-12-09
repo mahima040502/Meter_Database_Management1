@@ -1,0 +1,57 @@
+@model UserEditFormModel
+@{
+    ViewData["Title"] = "Edit User";
+    var zones = ViewBag.Zones as IReadOnlyList<ZoneItemVm> ?? [];
+    string email = (string?)ViewBag.UserEmail ?? "";
+}
+<div class="page-heading">
+    <div>
+        <div class="eyebrow">ENTERPRISE / EDIT USER</div>
+        <h1>Edit User: @Model.Name</h1>
+        <p class="muted">@email</p>
+    </div>
+    <div class="heading-actions"><a class="btn-sm" href="/enterprise/users">← Back to Users</a></div>
+</div>
+
+<section class="panel">
+    <form method="post" action="/enterprise/users/@Model.Id/edit">
+        @Html.AntiForgeryToken()
+        @Html.ValidationSummary(false, "", new { @class = "phase2-alert error" })
+        <div class="form-grid">
+            <div class="form-group">
+                <label asp-for="Name">Full Name</label>
+                <input asp-for="Name" class="input-control" required maxlength="100" />
+            </div>
+            <div class="form-group">
+                <label asp-for="Phone">Phone</label>
+                <input asp-for="Phone" class="input-control" maxlength="40" />
+            </div>
+            <div class="form-group">
+                <label asp-for="Address">Address</label>
+                <input asp-for="Address" class="input-control" maxlength="250" />
+            </div>
+            <div class="form-group">
+                <label asp-for="Role">Role</label>
+                <select asp-for="Role" class="input-control">
+                    <option value="EnterpriseAdmin">EnterpriseAdmin</option>
+                    <option value="ZoneAdmin">ZoneAdmin</option>
+                    <option value="Customer">Customer</option>
+                </select>
+            </div>
+            <div class="form-group">
+                <label asp-for="ZoneId">Assigned Zone (required for ZoneAdmin)</label>
+                <select asp-for="ZoneId" class="input-control">
+                    <option value="">None (Organisation-wide)</option>
+                    @foreach (var z in zones)
+                    {
+                        <option value="@z.Id">@z.Name (@z.Location)</option>
+                    }
+                </select>
+            </div>
+        </div>
+        <div style="margin-top:18px;display:flex;gap:10px">
+            <button type="submit" class="btn-sm primary" style="padding:10px 18px">Save User</button>
+            <a href="/enterprise/users" class="btn-sm">Cancel</a>
+        </div>
+    </form>
+</section>

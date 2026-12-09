@@ -1,0 +1,98 @@
+@using MDMS.Web.Services.ApiClient
+@{
+    ViewData["Title"] = "Billing Management";
+    var bills = ViewBag.Bills as List<Phase3BillItem> ?? new List<Phase3BillItem>();
+    var meters = ViewBag.Meters as List<MeterOptionItem> ?? new List<MeterOptionItem>();
+}
+
+<div class="container py-4">
+    <h2 class="mb-3">Billing Management</h2>
+
+    @if (TempData["Success"] is string okMsg)
+    {
+        <div class="alert alert-success">@okMsg</div>
+    }
+    @if (TempData["Error"] is string errMsg)
+    {
+        <div class="alert alert-danger">@errMsg</div>
+    }
+
+    <div class="card mb-4">
+        <div class="card-header">Generate Bill</div>
+        <div class="card-body">
+            <form asp-action="GenerateBill" method="post" class="row g-3 align-items-end">
+                @Html.AntiForgeryToken()
+                <div class="col-md-5">
+                    <label class="form-label">Meter</label>
+                    <select name="meterId" class="form-select" required>
+                        <option value="">-- Select Meter --</option>
+                        @foreach (var m in meters)
+                        {
+                            <option value="@m.Id">@m.Number (@m.Address)</option>
+                        }
+                    </select>
+                </div>
+                <div class="col-md-4">
+                    <label class="form-label">Billing Period (YYYY-MM)</label>
+                    <input type="text" name="billingPeriod" class="form-control" value="@DateTime.UtcNow.ToString("yyyy-MM")" pattern="\d{4}-\d{2}" required />
+                </div>
+                <div class="col-md-3">
+                    <button type="submit" class="btn btn-primary w-100">Generate Bill</button>
+                </div>
+            </form>
+        </div>
+    </div>
+
+    <div class="card">
+        <div class="card-header">Bill History</div>
+        <div class="table-responsive">
+            <table class="table table-striped mb-0">
+                <thead>
+                    <tr>
+                        <th>Meter</th>
+                        <th>Period</th>
+                        <th>Opening</th>
+                        <th>Closing</th>
+                        <th>Consumption (kWh)</th>
+                        <th>Amount (INR)</th>
+                        <th>Status</th>
+                        <th>Action</th>
+                    </tr>
+                </thead>
+                <tbody>
+                    @if (bills.Count == 0)
+                    {
+                        <tr><td colspan="8" class="text-center text-muted py-3">No bills found.</td></tr>
+                    }
+                    else
+                    {
+                        foreach (var b in bills)
+                        {
+                            <tr>
+                                <td>@b.MeterNumber</td>
+                                <td>@b.BillingPeriod</td>
+                                <td>@b.OpeningReading.ToString("F2")</td>
+                                <td>@b.ClosingReading.ToString("F2")</td>
+                                <td>@b.Consumption.ToString("F2")</td>
+                                <td>@b.Amount.ToString("F2")</td>
+                                <td>
+                                    <span class="badge @(b.Status == "Paid" ? "bg-success" : "bg-warning text-dark")">@b.Status</span>
+                                </td>
+                                <td>
+                                    @if (b.Status != "Paid")
+                                    {
+                                        <a asp-action="Pay" asp-route-billId="@b.Id" class="btn btn-sm btn-outline-primary">Pay Now</a>
+                                    }
+                                    else
+                                    {
+                                        <a asp-action="Pay" asp-route-billId="@b.Id" class="btn btn-sm btn-outline-secondary">History</a>
+                                    }
+                                </td>
+                            </tr>
+                        }
+                    }
+                </tbody>
+            </table>
+        </div>
+    </div>
+</div>

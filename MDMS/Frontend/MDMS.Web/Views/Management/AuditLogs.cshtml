@@ -1,0 +1,97 @@
+@model PagedDto<AuditLogItemVm>
+@{
+    ViewData["Title"] = "Audit Logs";
+    string search = (string?)ViewBag.Search ?? "";
+    int? userId = ViewBag.UserId;
+    string actionFilter = (string?)ViewBag.ActionFilter ?? "";
+    string resource = (string?)ViewBag.Resource ?? "";
+    string status = (string?)ViewBag.Status ?? "";
+    DateOnly? from = ViewBag.From;
+    DateOnly? to = ViewBag.To;
+    string sortBy = (string?)ViewBag.SortBy ?? "timestamp";
+    bool descending = ViewBag.Descending is true;
+    var exportQs = $"search={Uri.EscapeDataString(search)}&userId={userId}&actionFilter={Uri.EscapeDataString(actionFilter)}&resource={Uri.EscapeDataString(resource)}&status={Uri.EscapeDataString(status)}&from={from?.ToString("yyyy-MM-dd")}&to={to?.ToString("yyyy-MM-dd")}";
+}
+<div class="page-heading">
+    <div>
+        <div class="eyebrow">ENTERPRISE / AUDIT LOGS</div>
+        <h1>Audit Logs</h1>
+        <p class="muted">Security and administrative activity trail. (@Model.TotalCount total)</p>
+    </div>
+    <div class="heading-actions">
+        <a class="btn-sm" href="/enterprise/audit-logs/export?format=csv&@exportQs">Export CSV</a>
+        <a class="btn-sm primary" href="/enterprise/audit-logs/export?format=pdf&@exportQs">Export PDF</a>
+    </div>
+</div>
+
+@if (ViewBag.Error is string err)
+{
+    <div class="phase2-alert error"><span>⚠ @err</span></div>
+}
+
+<section class="panel">
+    <form method="get" action="/enterprise/audit-logs" class="toolbar">
+        <input class="input-control" type="search" name="search" value="@search" placeholder="Search user, action, resource..." style="min-width:200px" />
+        <input class="input-control" type="text" name="actionFilter" value="@actionFilter" placeholder="Action (e.g. Login, Create)" />
+        <input class="input-control" type="text" name="resource" value="@resource" placeholder="Resource (e.g. Zone/1)" />
+        <select name="status" class="input-control">
+            <option value="">All statuses</option>
+            <option value="Success" selected="@(status == "Success")">Success</option>
+            <option value="Failure" selected="@(status == "Failure")">Failure</option>
+        </select>
+        <input class="input-control" type="date" name="from" value="@(from?.ToString("yyyy-MM-dd"))" />
+        <input class="input-control" type="date" name="to" value="@(to?.ToString("yyyy-MM-dd"))" />
+        <select name="sortBy" class="input-control">
+            <option value="timestamp" selected="@(sortBy == "timestamp")">Sort: Time</option>
+            <option value="user" selected="@(sortBy == "user")">Sort: User</option>
+            <option value="action" selected="@(sortBy == "action")">Sort: Action</option>
+            <option value="status" selected="@(sortBy == "status")">Sort: Status</option>
+        </select>
+        <select name="descending" class="input-control">
+            <option value="true" selected="@descending">Newest first</option>
+            <option value="false" selected="@(!descending)">Oldest first</option>
+        </select>
+        <button type="submit" class="btn-sm primary">Filter</button>
+        <a href="/enterprise/audit-logs" class="btn-sm">Reset</a>
+    </form>
+
+    @if (Model.Items.Count == 0)
+    {
+        <div class="empty-state"><b>No audit logs found</b><p>Adjust your search or date range filters.</p></div>
+    }
+    else
+    {
+        <div style="overflow-x:auto">
+            <table class="data-table">
+                <thead><tr><th>ID</th><th>Timestamp (UTC)</th><th>Actor</th><th>Action</th><th>Resource</th><th>Status</th></tr></thead>
+                <tbody>
+                @foreach (var l in Model.Items)
+                {
+                    <tr>
+                        <td>#@l.Id</td>
+                        <td>@l.Timestamp.ToString("yyyy-MM-dd HH:mm:ss")</td>
+                        <td>@l.UserName (#@l.UserId)</td>
+                        <td><b>@l.Action</b></td>
+                        <td><code>@l.Resource</code></td>
+                        <td><span class="status-pill @l.Status.ToLowerInvariant()">@l.Status</span></td>
+                    </tr>
+                }
+                </tbody>
+            </table>
+        </div>
+
+        <div class="pagination-bar">
+            <span>Page @Model.Page of @Model.TotalPages · @Model.TotalCount total record(s)</span>
+            <div class="page-links">
+                @if (Model.Page > 1)
+                {
+                    <a class="btn-sm" href="/enterprise/audit-logs?@exportQs&sortBy=@sortBy&descending=@descending&page=@(Model.Page - 1)">← Prev</a>
+                }
+                @if (Model.Page < Model.TotalPages)
+                {
+                    <a class="btn-sm" href="/enterprise/audit-logs?@exportQs&sortBy=@sortBy&descending=@descending&page=@(Model.Page + 1)">Next →</a>
+                }
+            </div>
+        </div>
+    }
+</section>

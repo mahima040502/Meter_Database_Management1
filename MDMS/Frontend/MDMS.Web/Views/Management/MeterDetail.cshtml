@@ -1,0 +1,103 @@
+@using System.Text.Json
+@{
+    var meter = (MeterItemVm)ViewBag.Meter;
+    var usage = ViewBag.Usage as UsageComparisonVm;
+    var readings = (PagedDto<ReadingItemVm>)ViewBag.Readings;
+    var role = (string?)ViewBag.RoleKey ?? "zone";
+    string prefix = role == "enterprise" ? "/enterprise" : "/zone";
+    string period = (string?)ViewBag.Period ?? "week";
+    string interval = (string?)ViewBag.Interval ?? "daily";
+    ViewData["Title"] = $"Meter {meter.Number}";
+}
+<div class="page-heading">
+    <div>
+        <div class="eyebrow">METER DETAILS</div>
+        <h1>@meter.Number</h1>
+        <p class="muted">@meter.OwnerName (@meter.OwnerEmail) · @meter.ZoneName · @meter.TariffCategory</p>
+    </div>
+    <div class="heading-actions">
+        <a class="btn-sm" href="@prefix/meters/@meter.Id/edit">Edit Meter</a>
+        <a class="btn-sm" href="@prefix/meters">← Back to Meters</a>
+    </div>
+</div>
+
+<div class="metric-grid" style="margin-bottom:16px">
+    <article class="metric-card"><div class="metric-top"><span>Status</span></div><div class="metric-value" style="font-size:18px">@(meter.IsActive ? "Active" : "Inactive")</div></article>
+    <article class="metric-card"><div class="metric-top"><span>Last Register</span></div><div class="metric-value">@meter.LastReading.ToString("N2") kWh</div></article>
+    <article class="metric-card"><div class="metric-top"><span>Installed On</span></div><div class="metric-value" style="font-size:18px">@meter.InstalledOn.ToString("yyyy-MM-dd")</div></article>
+    <article class="metric-card"><div class="metric-top"><span>Address</span></div><div class="metric-value" style="font-size:14px">@meter.Address</div></article>
+</div>
+
+<section class="panel" style="margin-bottom:16px">
+    <div class="panel-head">
+        <div><h3>Consumption Comparison (@period)</h3><p class="muted">Current vs previous window from persisted readings</p></div>
+        <div style="display:flex;gap:6px">
+            <a class="btn-sm @(period == "day" ? "primary" : "")" href="@prefix/meters/@meter.Id?period=day&interval=@interval">Day</a>
+            <a class="btn-sm @(period == "week" ? "primary" : "")" href="@prefix/meters/@meter.Id?period=week&interval=@interval">Week</a>
+            <a class="btn-sm @(period == "month" ? "primary" : "")" href="@prefix/meters/@meter.Id?period=month&interval=@interval">Month</a>
+        </div>
+    </div>
+    <div class="chart-wrap"><canvas id="meterDetailChart"></canvas></div>
+</section>
+
+<section class="panel">
+    <div class="panel-head">
+        <div><h3>Persisted Readings (@interval)</h3><p class="muted">@readings.TotalCount reading(s)</p></div>
+        <div style="display:flex;gap:6px">
+            <a class="btn-sm @(interval == "daily" ? "primary" : "")" href="@prefix/meters/@meter.Id?period=@period&interval=daily">Daily</a>
+            <a class="btn-sm @(interval == "hourly" ? "primary" : "")" href="@prefix/meters/@meter.Id?period=@period&interval=hourly">Hourly</a>
+        </div>
+    </div>
+    <div style="overflow-x:auto">
+        <table class="data-table">
+            <thead><tr><th>Timestamp (UTC)</th><th>Interval</th><th>Register (kWh)</th><th>Consumption (kWh)</th><th>Source</th><th>Notes</th></tr></thead>
+            <tbody>
+            @foreach (var r in readings.Items)
+            {
+                <tr>
+                    <td>@r.Timestamp.ToString("yyyy-MM-dd HH:mm")</td>
+                    <td>@r.Interval</td>
+                    <td>@r.ReadingKwh.ToString("N3")</td>
+                    <td><b>@r.ConsumptionKwh.ToString("N3")</b></td>
+                    <td>@r.Source</td>
+                    <td>@r.Notes</td>
+                </tr>
+            }
+            </tbody>
+        </table>
+    </div>
+    <div class="pagination-bar">
+        <span>Page @readings.Page of @readings.TotalPages · @readings.TotalCount total</span>
+        <div class="page-links">
+            @if (readings.Page > 1)
+            {
+                <a class="btn-sm" href="@prefix/meters/@meter.Id?period=@period&interval=@interval&page=@(readings.Page - 1)">← Prev</a>
+            }
+            @if (readings.Page < readings.TotalPages)
+            {
+                <a class="btn-sm" href="@prefix/meters/@meter.Id?period=@period&interval=@interval&page=@(readings.Page + 1)">Next →</a>
+            }
+        </div>
+    </div>
+</section>
+
+@section Scripts {
+<script>
+@if (usage is not null)
+{
+    <text>
+    new Chart(document.getElementById('meterDetailChart'), {
+        type: 'line',
+        data: {
+            labels: @Html.Raw(JsonSerializer.Serialize(usage.Current.Points.Select(p => p.Label))),
+            datasets: [
+                { label: 'Current', data: @Html.Raw(JsonSerializer.Serialize(usage.Current.Points.Select(p => p.ConsumptionKwh ?? 0m))), borderColor: '#2b9d91', tension: .3 },
+                { label: 'Previous', data: @Html.Raw(JsonSerializer.Serialize(usage.Previous.Points.Select(p => p.ConsumptionKwh ?? 0m))), borderColor: '#9fb1bd', borderDash: [5,5], tension: .3 }
+            ]
+        },
+        options: { responsive: true, maintainAspectRatio: false, scales: { y: { beginAtZero: true } } }
+    });
+    </text>
+}
+</script>
+}

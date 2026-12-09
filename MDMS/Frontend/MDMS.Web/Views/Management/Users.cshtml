@@ -1,0 +1,116 @@
+@model PagedDto<UserItemVm>
+@{
+    ViewData["Title"] = "User & Role Management";
+    string search = (string?)ViewBag.Search ?? "";
+    string roleFilter = (string?)ViewBag.RoleFilter ?? "";
+    int? zoneId = ViewBag.ZoneId;
+    string status = (string?)ViewBag.Status ?? "";
+    string sortBy = (string?)ViewBag.SortBy ?? "name";
+    bool descending = ViewBag.Descending is true;
+    var zones = ViewBag.Zones as IReadOnlyList<ZoneItemVm> ?? [];
+}
+<div class="page-heading">
+    <div>
+        <div class="eyebrow">ENTERPRISE / USERS &amp; ROLES</div>
+        <h1>User &amp; Role Management</h1>
+        <p class="muted">Provision Zone Admins, manage permitted roles, and activate/deactivate accounts. Customer creation remains with Zone Admins. (@Model.TotalCount total)</p>
+    </div>
+    <div class="heading-actions">
+        <a class="btn btn-dark" href="/enterprise/users/new-zone-admin">+ Provision Zone Admin</a>
+    </div>
+</div>
+
+@if (ViewBag.Error is string err)
+{
+    <div class="phase2-alert error"><span>⚠ @err</span></div>
+}
+
+<section class="panel">
+    <form method="get" action="/enterprise/users" class="toolbar">
+        <input class="input-control" type="search" name="search" value="@search" placeholder="Search name, email, role..." style="min-width:220px" />
+        <select name="role" class="input-control">
+            <option value="">All roles</option>
+            <option value="EnterpriseAdmin" selected="@(roleFilter == "EnterpriseAdmin")">EnterpriseAdmin</option>
+            <option value="ZoneAdmin" selected="@(roleFilter == "ZoneAdmin")">ZoneAdmin</option>
+            <option value="Customer" selected="@(roleFilter == "Customer")">Customer</option>
+        </select>
+        <select name="zoneId" class="input-control">
+            <option value="">All zones</option>
+            @foreach (var z in zones)
+            {
+                <option value="@z.Id" selected="@(zoneId == z.Id)">@z.Name</option>
+            }
+        </select>
+        <select name="status" class="input-control">
+            <option value="">All statuses</option>
+            <option value="Active" selected="@(status == "Active")">Active</option>
+            <option value="Inactive" selected="@(status == "Inactive")">Inactive</option>
+        </select>
+        <select name="sortBy" class="input-control">
+            <option value="name" selected="@(sortBy == "name")">Sort: Name</option>
+            <option value="email" selected="@(sortBy == "email")">Sort: Email</option>
+            <option value="role" selected="@(sortBy == "role")">Sort: Role</option>
+            <option value="status" selected="@(sortBy == "status")">Sort: Status</option>
+        </select>
+        <select name="descending" class="input-control">
+            <option value="false" selected="@(!descending)">Ascending</option>
+            <option value="true" selected="@descending">Descending</option>
+        </select>
+        <button type="submit" class="btn-sm primary">Filter</button>
+        <a href="/enterprise/users" class="btn-sm">Reset</a>
+    </form>
+
+    @if (Model.Items.Count == 0)
+    {
+        <div class="empty-state"><b>No users found</b><p>Adjust your search or filter criteria.</p></div>
+    }
+    else
+    {
+        <div style="overflow-x:auto">
+            <table class="data-table">
+                <thead>
+                <tr><th>ID</th><th>Name</th><th>Email</th><th>Role</th><th>Zone</th><th>Meters</th><th>Status</th><th>Actions</th></tr>
+                </thead>
+                <tbody>
+                @foreach (var u in Model.Items)
+                {
+                    <tr>
+                        <td>#@u.Id</td>
+                        <td><b>@u.Name</b></td>
+                        <td>@u.Email</td>
+                        <td>@u.Role</td>
+                        <td>@(u.ZoneName ?? "Organisation-wide")</td>
+                        <td>@u.MeterCount</td>
+                        <td><span class="status-pill @(u.IsActive ? "active" : "inactive")">@(u.IsActive ? "Active" : "Inactive")</span></td>
+                        <td style="white-space:nowrap">
+                            <a class="btn-sm" href="/enterprise/users/@u.Id/edit">Edit</a>
+                            <form method="post" action="/enterprise/users/@u.Id/status" style="display:inline"
+                                  onsubmit="return confirm('@(u.IsActive ? $"Deactivate account for {u.Name}?" : $"Activate account for {u.Name}?")');">
+                                @Html.AntiForgeryToken()
+                                <input type="hidden" name="isActive" value="@(u.IsActive ? "false" : "true")" />
+                                <button type="submit" class="btn-sm @(u.IsActive ? "danger" : "teal")" data-no-disable="true">
+                                    @(u.IsActive ? "Deactivate" : "Activate")
+                                </button>
+                            </form>
+                        </td>
+                    </tr>
+                }
+                </tbody>
+            </table>
+        </div>
+
+        <div class="pagination-bar">
+            <span>Page @Model.Page of @Model.TotalPages · @Model.TotalCount total record(s)</span>
+            <div class="page-links">
+                @if (Model.Page > 1)
+                {
+                    <a class="btn-sm" href="/enterprise/users?search=@Uri.EscapeDataString(search)&role=@Uri.EscapeDataString(roleFilter)&zoneId=@zoneId&status=@Uri.EscapeDataString(status)&sortBy=@sortBy&descending=@descending&page=@(Model.Page - 1)">← Prev</a>
+                }
+                @if (Model.Page < Model.TotalPages)
+                {
+                    <a class="btn-sm" href="/enterprise/users?search=@Uri.EscapeDataString(search)&role=@Uri.EscapeDataString(roleFilter)&zoneId=@zoneId&status=@Uri.EscapeDataString(status)&sortBy=@sortBy&descending=@descending&page=@(Model.Page + 1)">Next →</a>
+                }
+            </div>
+        </div>
+    }
+</section>

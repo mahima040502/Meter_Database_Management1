@@ -1,0 +1,67 @@
+@model MeterFormModel
+@{
+    bool isEdit = Model.Id.HasValue;
+    var role = (string?)ViewBag.RoleKey ?? "zone";
+    string prefix = role == "enterprise" ? "/enterprise" : "/zone";
+    ViewData["Title"] = isEdit ? "Edit Meter" : "Add Meter";
+    string postUrl = isEdit ? $"{prefix}/meters/{Model.Id}/edit" : $"{prefix}/meters/new";
+    var customers = ViewBag.Customers as IReadOnlyList<CustomerItemVm> ?? [];
+}
+<div class="page-heading">
+    <div>
+        <div class="eyebrow">@role.ToUpperInvariant() / METER MANAGEMENT</div>
+        <h1>@(isEdit ? $"Edit Meter: {Model.Number}" : "Add Meter")</h1>
+        <p class="muted">Every meter belongs to exactly one customer and inherits that customer's zone.</p>
+    </div>
+    <div class="heading-actions"><a class="btn-sm" href="@prefix/meters">← Back to Meters</a></div>
+</div>
+
+<section class="panel">
+    <form method="post" action="@postUrl">
+        @Html.AntiForgeryToken()
+        @Html.ValidationSummary(false, "", new { @class = "phase2-alert error" })
+        <div class="form-grid">
+            <div class="form-group">
+                <label asp-for="Number">Meter Number (unique)</label>
+                <input asp-for="Number" class="input-control" required maxlength="40" placeholder="e.g. DL-100999" />
+                <span asp-validation-for="Number" class="field-validation-error"></span>
+            </div>
+            <div class="form-group">
+                <label asp-for="OwnerId">Customer Owner</label>
+                <select asp-for="OwnerId" class="input-control" required>
+                    <option value="">-- Select Customer --</option>
+                    @foreach (var c in customers)
+                    {
+                        <option value="@c.Id">@c.Name (@c.Email) — @c.ZoneName</option>
+                    }
+                </select>
+                <span asp-validation-for="OwnerId" class="field-validation-error"></span>
+            </div>
+            <div class="form-group">
+                <label asp-for="TariffCategory">Tariff Category</label>
+                <select asp-for="TariffCategory" class="input-control" required>
+                    <option value="Domestic">Domestic</option>
+                    <option value="Small commercial">Small commercial</option>
+                    <option value="Industrial">Industrial</option>
+                </select>
+            </div>
+            <div class="form-group">
+                <label asp-for="InstalledOn">Installed On</label>
+                <input asp-for="InstalledOn" type="date" class="input-control" required />
+            </div>
+        </div>
+        <div class="form-group" style="margin-top:14px">
+            <label asp-for="Address">Installation Address</label>
+            <input asp-for="Address" class="input-control" required maxlength="250" />
+            <span asp-validation-for="Address" class="field-validation-error"></span>
+        </div>
+        <div style="margin-top:14px;display:flex;align-items:center;gap:8px">
+            <input asp-for="IsActive" type="checkbox" />
+            <label asp-for="IsActive" style="font-size:12px;font-weight:600">Meter is active</label>
+        </div>
+        <div style="margin-top:18px;display:flex;gap:10px">
+            <button type="submit" class="btn-sm primary" style="padding:10px 18px">@(isEdit ? "Save Changes" : "Create Meter")</button>
+            <a href="@prefix/meters" class="btn-sm">Cancel</a>
+        </div>
+    </form>
+</section>

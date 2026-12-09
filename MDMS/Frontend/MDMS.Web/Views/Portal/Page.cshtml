@@ -1,0 +1,69 @@
+@model MDMS.Web.Models.PortalPageVm
+@using System.Text.Json
+@{
+    ViewData["Title"] = Model.Title;
+    var role = Model.RoleKey;
+    JsonElement root = default;
+    List<JsonElement> rows = new();
+    List<string> columns = new();
+    if (Model.JsonData is not null)
+    {
+        using var document = JsonDocument.Parse(Model.JsonData);
+        root = document.RootElement.Clone();
+        JsonElement collection = root;
+        if (root.ValueKind == JsonValueKind.Object && root.TryGetProperty("items", out var items)) collection = items;
+        if (collection.ValueKind == JsonValueKind.Array)
+        {
+            rows = collection.EnumerateArray().ToList();
+            if (rows.Count > 0 && rows[0].ValueKind == JsonValueKind.Object)
+                columns = rows[0].EnumerateObject().Select(p => p.Name).ToList();
+        }
+    }
+}
+<div class="page-heading">
+  <div><div class="eyebrow">PHASE 1 / @role.ToUpperInvariant()</div><h1>@Model.Title</h1>
+  <p class="muted">Read-only data view · Business data is requested from the MDMS Backend API.</p></div>
+  <span class="date-chip">@DateTime.Now.ToString("dd MMM yyyy")</span>
+</div>
+<section class="panel" style="padding:24px;margin-bottom:22px">
+  <div class="panel-head"><div><h3>Records</h3><p class="muted">@Model.Endpoint</p></div><div style="display:flex;gap:8px">
+  @if(Model.Title=="Meter Management" && role=="zone"){<a class="btn btn-dark" href="/zone/meters/new">Add Meter</a>}
+  @if(Model.Title=="User Management" && role=="zone"){<a class="btn btn-dark" href="/zone/users/new">Add Customer</a>}
+  @if(Model.Title=="Zone Management" && role=="enterprise"){<a class="btn btn-dark" href="/enterprise/zones/new">Add Zone</a>}
+  <a class="btn" href="@Context.Request.Path">Retry ↻</a></div></div>
+  @if(TempData["FormNotice"] is string notice){<div class="demo-banner"><span>ⓘ</span><div><b>Validation complete</b><small>@notice</small></div></div>}
+  @if (Model.Error is not null)
+  {
+    <div class="demo-banner"><span>ⓘ</span><div><b>Data could not be loaded</b><small>@Model.Error</small></div></div>
+    <p class="muted">The page remains navigable. No fabricated records are shown when the API is unavailable.</p>
+  }
+  else if (rows.Count > 0 && columns.Count > 0)
+  {
+    <input id="recordSearch" type="search" placeholder="Search records…" aria-label="Search records" style="max-width:320px;width:100%;padding:10px 12px;margin:0 0 14px;border:1px solid #dce2e8;border-radius:8px"/>
+    <div style="overflow-x:auto"><table class="data-table" id="recordsTable" style="width:100%;border-collapse:collapse">
+      <thead><tr>@foreach(var column in columns){<th style="text-align:left;padding:12px;border-bottom:1px solid #e7ebef">@column</th>}<th style="text-align:left;padding:12px;border-bottom:1px solid #e7ebef">Action</th></tr></thead>
+      <tbody>@foreach(var record in rows){<tr>@foreach(var column in columns){<td style="padding:12px;border-bottom:1px solid #edf0f3">@if(record.TryGetProperty(column,out var value)){@(value.ValueKind==JsonValueKind.Object||value.ValueKind==JsonValueKind.Array?value.GetRawText():value.ToString())}</td>}
+      <td style="padding:12px;border-bottom:1px solid #edf0f3">
+      @if(record.TryGetProperty("id",out var recordId) && Model.Title=="Bills & Payments"){<a href="/user/bills/@recordId">View</a>}
+      else if(record.TryGetProperty("id",out recordId) && Model.Title=="Meter Management" && role=="zone"){<a href="/zone/meters/@recordId">View</a>}
+      else if(record.TryGetProperty("id",out recordId) && Model.Title=="Zone Management"){<a href="/enterprise/zones/@recordId">View</a>}
+      else {<span class="muted">—</span>}
+      </td></tr>}</tbody>
+    </table></div>
+    <script>
+    document.getElementById('recordSearch')?.addEventListener('input', function () {
+      const q=this.value.toLowerCase();
+      document.querySelectorAll('#recordsTable tbody tr').forEach(row => row.hidden=!row.innerText.toLowerCase().includes(q));
+    });
+    </script>
+  }
+  else if (Model.JsonData is not null)
+  {
+    <pre style="white-space:pre-wrap;overflow:auto;max-height:620px;background:var(--surface-soft,#f5f7fa);padding:18px;border-radius:12px">@Model.JsonData</pre>
+  }
+  else { <p class="muted">No records were returned by the API.</p> }
+</section>
+<div class="panel" style="padding:20px">
+ <h3>Phase 1 interaction boundary</h3>
+ <p class="muted">This screen is read-only. Create, edit, deactivate, payment, email and other write actions are intentionally disabled until the later project phases.</p>
+</div>
